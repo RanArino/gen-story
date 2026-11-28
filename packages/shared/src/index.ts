@@ -501,6 +501,9 @@ export {
   DEFAULT_IMAGE_GENERATION_MODEL,
   DEFAULT_GEMINI_IMAGE_MODEL,
   UKIYO_E_STYLE_PRESET_ID,
+  GOSHUINCHO_STYLE_PRESET_ID,
+  CODEX_ONLY_STYLE_PRESET_IDS,
+  isCodexOnlyStylePreset,
   isGeminiImageModel,
 } from "./image-generation-models";
 export type { ImageGenerationModelOption } from "./image-generation-models";

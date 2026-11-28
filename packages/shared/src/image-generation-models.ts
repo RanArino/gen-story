@@ -26,6 +26,15 @@ export const IMAGE_GENERATION_MODELS: readonly ImageGenerationModelOption[] = [
 export const DEFAULT_IMAGE_GENERATION_MODEL = "auto";
 export const DEFAULT_GEMINI_IMAGE_MODEL = "gemini-3.1-flash-image";
 export const UKIYO_E_STYLE_PRESET_ID = "system-ukiyoe-woodblock";
+export const GOSHUINCHO_STYLE_PRESET_ID = "system-goshuincho-vermilion";
+export const CODEX_ONLY_STYLE_PRESET_IDS: readonly string[] = [
+  UKIYO_E_STYLE_PRESET_ID,
+  GOSHUINCHO_STYLE_PRESET_ID,
+];
+
+export function isCodexOnlyStylePreset(id: string | null | undefined): boolean {
+  return id != null && CODEX_ONLY_STYLE_PRESET_IDS.includes(id);
+}
 
 export function isGeminiImageModel(model: string): boolean {
   return model.startsWith("gemini-");
