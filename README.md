@@ -64,11 +64,11 @@ Explicit Gemini and GPT Image selections retain the existing API/mock behavior;
 previous saved selections are preserved. The image selection is independent of
 the text/vision runtime in Settings. Character sheets always use Automatic.
 
-For **Ukiyo-e Woodblock**, Automatic uses Codex alone for scene images and test
-samples, including retries and regeneration. If Codex is unavailable or times
-out, the image fails and can be retried. Use the model selector to explicitly
-choose an API model. Run the seed command below to refresh a previously seeded
-Ukiyo-e preset in place. Existing images and saved project prompts are preserved.
+For **Ukiyo-e Woodblock** and **Goshuincho Vermilion**, Automatic uses Codex for
+scene images and test samples, including retries and regeneration. If Codex is
+unavailable or times out, the image fails and can be retried. Use the model
+selector to explicitly choose an API model. Run the seed command below to add
+Goshuincho Vermilion or refresh these system presets in place.
 
 The app works without a Gemini key for photo analysis and story setup using
 deterministic local fallbacks. Explicit API image choices without their provider's
@@ -116,7 +116,7 @@ Populate the database with a demo project and three scenes to explore the UI wit
 pnpm --filter @gen-story/api db:seed
 ```
 
-The script prints the project URL when complete. It also seeds the eleven
+The script prints the project URL when complete. It also seeds the twelve
 built-in image style presets (idempotent — safe to re-run).
 
 ## Generate Style Preview Images (Optional)
@@ -125,18 +125,18 @@ The storyboard style gallery shows a preview image per style preset. The heart
 in a preset's top-right corner marks it as a favorite; favorites are listed first
 and are remembered in that browser (localStorage). The script
 generates one base image, then restyles that same image into every other style
-(OpenAI's "character anchor" pattern), so all eleven previews show the same
+(OpenAI's "character anchor" pattern), so all twelve previews show the same
 subject and differ only by visual style.
 
 ```sh
-# Render all eleven previews
+# Render all twelve previews
 OPENAI_API_KEY=... pnpm tsx scripts/generate-style-previews.ts
 
 # Regenerate only specific styles using the cached base
 pnpm tsx scripts/generate-style-previews.ts "Anime Movie" "Film Photo"
 
 # Regenerate the Codex-rendered previews with a local Codex subscription
-pnpm tsx scripts/generate-style-previews.ts ukiyo-e-woodblock radiant-cel-cgi
+pnpm tsx scripts/generate-style-previews.ts ukiyo-e-woodblock radiant-cel-cgi goshuincho-vermilion
 
 # Force the base image to be regenerated
 pnpm tsx scripts/generate-style-previews.ts --fresh-base
@@ -275,8 +275,8 @@ API terminal logs each request in structured format:
 
 **Automatic image generation failed** — Check `codex login status` reports ChatGPT
 and Codex CLI is at least 0.164.0. If Codex is unavailable or its limits are reached,
-Ukiyo-e Automatic displays the Codex error and can be retried when Codex is
-available again. For other styles, Automatic needs a paid `GEMINI_API_KEY` or
+Automatic displays a retryable Codex error for Ukiyo-e Woodblock and Goshuincho
+Vermilion. For other styles, Automatic needs a paid `GEMINI_API_KEY` or
 configured Vertex AI for fallback. Each local retry attempts Codex again.
 
 **Placeholder images instead of real ones** — An explicit API model is selected

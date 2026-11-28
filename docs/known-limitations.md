@@ -30,14 +30,15 @@ any cloud setup. The following features are deliberately excluded from this vers
 - The image model is chosen per run with the "Image model" selector on the
   Generate screen, the test-generation modal and the Review regenerate modal
   (the choice is remembered in the browser). Automatic uses local Codex and
-  falls back to Nano Banana 2 through Gemini API or Vertex AI. Ukiyo-e
-  Woodblock Automatic uses Codex alone for test and scene images. A Codex
-  failure is shown as a retryable job failure. Codex output can still vary
+  falls back to Nano Banana 2 through Gemini API or Vertex AI. Automatic uses
+  Codex alone for test and scene images in Ukiyo-e Woodblock and Goshuincho
+  Vermilion. A Codex failure is shown as a retryable job failure. Codex output can still vary
   between runs. An explicit Nano Banana 2 or GPT Image 2.5 selection uses the
   selected API, and an unconfigured explicit option uses placeholder images.
   Older requests with no model use Automatic when retried. Character sheets
-  use the standard Automatic policy. The Ukiyo-e preview uses Codex, and the
-  other previews use the OpenAI API.
+  use the standard Automatic policy. The Ukiyo-e Woodblock, Radiant Cel CGI and
+  Goshuincho Vermilion gallery previews use Codex. Other gallery previews use
+  the OpenAI API.
 - Each scene has a "Follow source photo" control (Off / Low / High), default
   Off, on its card in the storyboard. Off is the long-standing behavior:
   prompt-only, the photo is never sent to the image model. Low and High send
