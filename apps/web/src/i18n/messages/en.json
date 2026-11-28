@@ -186,9 +186,6 @@
           "locked": "Mark at least one photo as candidate or reference first."
         },
         "style": {
-          "goshuinchoColorRetain": "Color retained outside vermilion",
-          "goshuinchoColorDefault": "{percent}% (default)",
-          "goshuinchoColorOption": "{percent}%",
           "title": "3. Style",
           "hint": "Choose the visual style, or create your own.",
           "locked": "Choose a tone first."
@@ -251,6 +248,9 @@
       "characterPolicy": "Characters"
     },
     "style": {
+      "goshuinchoColorRetain": "Color retained outside vermilion",
+      "goshuinchoColorDefault": "{percent}% (default)",
+      "goshuinchoColorOption": "{percent}%",
       "aiRecommend": "AI recommend",
       "favorites": "Favorites",
       "favorite": "Favorite: {name}",
