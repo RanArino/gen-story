@@ -904,6 +904,11 @@
   letter-spacing: 0.04em;
 }
 
+.goshuinchoColorSetting {
+  max-width: 18rem;
+  margin-bottom: 12px;
+}
+
 .fieldInput {
   width: 100%;
   box-sizing: border-box;

@@ -1412,13 +1412,10 @@ export function StoryboardPage({ projectId }: { projectId: string }) {
                   {t("style.createCustom")}
                 </button>
               </div>
-              <StylePresetGallery
-                presets={stylePresets}
-                selectedId={storyboard.stylePresetId}
-                onSelect={handleStyleChange}
-              />
               {storyboard.stylePresetId === GOSHUINCHO_STYLE_PRESET_ID && (
-                <label className={styles.sceneField}>
+                <label
+                  className={`${styles.sceneField} ${styles.goshuinchoColorSetting}`}
+                >
                   <span className={styles.fieldLabel}>
                     {t("style.goshuinchoColorRetain")}
                   </span>
@@ -1446,6 +1443,11 @@ export function StoryboardPage({ projectId }: { projectId: string }) {
                   </select>
                 </label>
               )}
+              <StylePresetGallery
+                presets={stylePresets}
+                selectedId={storyboard.stylePresetId}
+                onSelect={handleStyleChange}
+              />
             </section>
           )}
 
