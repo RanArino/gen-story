@@ -8,6 +8,7 @@ import {
   keyColorWeight,
 } from "./key-color-grade";
 import { KeyColorGradeImageGenerationAdapter } from "./key-color-grade-image-generation";
+import { MockImageGenerationAdapter } from "./mock-image-generation";
 
 const grade = KEY_COLOR_GRADES[GOSHUINCHO_STYLE_PRESET_ID]!;
 const pixels = [224, 32, 42, 255, 42, 143, 58, 88, 128, 128, 128, 255];
@@ -112,6 +113,23 @@ describe("Goshuincho generation decorator", () => {
       }),
     );
   });
+  it("grades the placeholder used by an unconfigured explicit model as JPEG", async () => {
+    const { storage, objects } = fixture(await png());
+    const adapter = new KeyColorGradeImageGenerationAdapter(
+      new MockImageGenerationAdapter(storage),
+      storage,
+    );
+    const result = await adapter.generate(request(GOSHUINCHO_STYLE_PRESET_ID));
+    expect(result.mimeType).toBe("image/jpeg");
+    const graded = objects.get(result.storageKey)!;
+    expect(await sharp(graded).metadata()).toMatchObject({
+      format: "jpeg",
+      width: 1,
+      height: 1,
+    });
+    expect(result.size).toBe(graded.length);
+  });
+
   it("uses the generation request's saved color retention", async () => {
     const original = await png();
     const { adapter, storage } = fixture(original);
