@@ -5,6 +5,7 @@ import type {
 
 import { createAiInputImage } from "./image-metadata";
 import { buildPhotoAiInputStorageKey } from "../storage/storage-keys";
+import { GOSHUINCHO_STYLE_PRESET_ID } from "@gen-story/shared";
 import { composeScenePrompt } from "../generation/compose-scene-prompt";
 
 export type NormalizedInputImage = {
@@ -141,6 +142,9 @@ export class LocalImagePreprocessingAdapter implements ImagePreprocessingPort {
       projectId: input.projectId,
       sceneId: input.sceneId,
       stylePresetId: storyboard.stylePresetId,
+      ...(storyboard.stylePresetId === GOSHUINCHO_STYLE_PRESET_ID && {
+        goshuinchoColorRetain: storyboard.goshuinchoColorRetain,
+      }),
       normalizedInputImages,
       photoFidelity: scene.photoFidelity,
       prompt: applyNegativePromptOverride(

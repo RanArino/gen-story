@@ -186,6 +186,9 @@
           "locked": "先に写真を候補または参考として指定してください。"
         },
         "style": {
+          "goshuinchoColorRetain": "朱色以外の色の残し方",
+          "goshuinchoColorDefault": "{percent}%（既定）",
+          "goshuinchoColorOption": "{percent}%",
           "title": "3. スタイル",
           "hint": "ビジュアルスタイルを選ぶか、独自に作成します。",
           "locked": "先にトーンを選んでください。"

@@ -149,6 +149,7 @@ export type StoryboardDto = {
   tone: string;
   toneDescription: string;
   stylePresetId: string | null;
+  goshuinchoColorRetain?: 0.2 | 0.4 | 0.6;
   commonPrompt: string;
   story: string;
   negativePrompt: string;

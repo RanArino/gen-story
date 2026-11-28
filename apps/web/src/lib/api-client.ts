@@ -485,6 +485,7 @@ export async function upsertStoryboard(
     tone?: string;
     toneDescription?: string;
     stylePresetId?: string | null;
+    goshuinchoColorRetain?: StoryboardDto["goshuinchoColorRetain"];
     status?: string;
     commonPrompt?: string;
     story?: string;

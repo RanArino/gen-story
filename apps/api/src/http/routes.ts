@@ -808,6 +808,7 @@ export function buildRouter(deps: ApiDependencies): Router {
         toneDescription: parsed.data.toneDescription,
         status: parsed.data.status,
         stylePresetId: parsed.data.stylePresetId,
+        goshuinchoColorRetain: parsed.data.goshuinchoColorRetain,
         commonPrompt: parsed.data.commonPrompt,
         story: parsed.data.story,
         negativePrompt: parsed.data.negativePrompt,

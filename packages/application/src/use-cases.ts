@@ -16,6 +16,7 @@ import {
   createProjectPhotoAnalysis,
   createScene,
   createStoryboard,
+  type GoshuinchoColorRetain,
   createStylePreset,
   createTemplateScene,
   createTestGenerationBatch,
@@ -425,6 +426,7 @@ export type UpsertStoryboardInput = {
   tone?: string;
   toneDescription?: string;
   stylePresetId?: string | null;
+  goshuinchoColorRetain?: GoshuinchoColorRetain;
   commonPrompt?: string;
   story?: string;
   negativePrompt?: string;
@@ -539,6 +541,9 @@ export async function upsertStoryboard(
       toneDescription:
         input.toneDescription ?? existingStoryboard?.toneDescription ?? "",
       stylePresetId: effectiveStylePresetId,
+      goshuinchoColorRetain:
+        input.goshuinchoColorRetain ??
+        existingStoryboard?.goshuinchoColorRetain,
       commonPrompt,
       story,
       negativePrompt:
