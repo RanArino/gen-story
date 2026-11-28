@@ -29,6 +29,10 @@ import { fileURLToPath } from "node:url";
 
 import { runCodexImageGeneration } from "../apps/api/src/agent-runtime/stateless/codex-image-generation.ts";
 import {
+  gradeKeyColor,
+  KEY_COLOR_GRADES,
+} from "../apps/api/src/generation/key-color-grade.ts";
+import {
   generateBaseImage,
   restyleImage,
   toPreviewJpeg,
@@ -221,6 +225,8 @@ async function main(): Promise<void> {
       fullImage = await restyleImage({ apiKey, baseImage, prompt });
     }
 
+    const grade = KEY_COLOR_GRADES[preset.id];
+    if (grade) fullImage = await gradeKeyColor(fullImage, "image/png", grade);
     const bytes = await toPreviewJpeg(fullImage);
     await writeFile(join(OUT_DIR, fileName), bytes);
     console.log(`done (${bytes.byteLength} bytes)`);
