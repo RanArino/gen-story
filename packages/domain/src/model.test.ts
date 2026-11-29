@@ -106,6 +106,7 @@ describe("domain factories", () => {
       tone: "Tender and reflective",
       toneDescription: "Quiet warmth with a sense of return.",
       stylePresetId: "style_1",
+      goshuinchoColorRetain: 0.2,
       commonPrompt: "",
       story: "",
       negativePrompt: "",

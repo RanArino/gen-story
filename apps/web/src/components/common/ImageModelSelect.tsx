@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import {
   DEFAULT_IMAGE_GENERATION_MODEL,
   IMAGE_GENERATION_MODELS,
-  UKIYO_E_STYLE_PRESET_ID,
+  isCodexOnlyStylePreset,
 } from "@gen-story/shared";
 
 const IMAGE_MODEL_STORAGE_KEY = "gen-story:image-model";
@@ -53,7 +53,7 @@ export function ImageModelSelect({
 }) {
   const t = useTranslations("imageModel");
   const descriptionId = useId();
-  const codexOnly = stylePresetId === UKIYO_E_STYLE_PRESET_ID;
+  const codexOnly = isCodexOnlyStylePreset(stylePresetId);
   return (
     <label
       style={{

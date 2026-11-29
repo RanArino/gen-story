@@ -53,9 +53,16 @@ describe("Automatic image generation", () => {
     expect(gemini.generate).not.toHaveBeenCalled();
   });
 
-  it.each(["timed out", "not logged in", "disabled outside local deployment"])(
-    "keeps Automatic Ukiyo-e on Codex when it is %s",
-    async (reason) => {
+  it.each([
+    ["system-ukiyoe-woodblock", "timed out"],
+    ["system-ukiyoe-woodblock", "not logged in"],
+    ["system-ukiyoe-woodblock", "disabled outside local deployment"],
+    ["system-goshuincho-vermilion", "timed out"],
+    ["system-goshuincho-vermilion", "not logged in"],
+    ["system-goshuincho-vermilion", "disabled outside local deployment"],
+  ])(
+    "keeps Automatic %s on Codex when it is %s",
+    async (stylePresetId, reason) => {
       const codex = provider();
       codex.generate.mockRejectedValueOnce(new Error(reason));
       const gemini = provider();
@@ -66,12 +73,11 @@ describe("Automatic image generation", () => {
       await expect(
         adapter.generate({
           ...input,
-          inputJson: {
-            ...input.inputJson,
-            stylePresetId: "system-ukiyoe-woodblock",
-          },
+          inputJson: { ...input.inputJson, stylePresetId },
         }),
-      ).rejects.toThrow(reason);
+      ).rejects.toThrow(
+        `This style preset uses Codex for Automatic generation. Codex: ${reason.startsWith("disabled") ? `Codex is ${reason}` : reason}. Check Codex and retry.`,
+      );
       expect(gemini.generate).not.toHaveBeenCalled();
     },
   );

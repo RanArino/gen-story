@@ -1,0 +1,1 @@
+ALTER TABLE `storyboards` ADD `goshuincho_color_retain` real DEFAULT 0.2 NOT NULL;

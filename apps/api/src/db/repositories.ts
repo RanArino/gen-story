@@ -28,6 +28,7 @@ import {
   createScene,
   createSemanticTarget,
   createStoryboard,
+  isGoshuinchoColorRetain,
   createStylePreset,
   createTestGenerationBatch,
   createUser,
@@ -245,6 +246,9 @@ function mapStoryboard(row: StoryboardRow, sceneIds: string[]): Storyboard {
     tone: row.tone,
     toneDescription: row.toneDescription,
     stylePresetId: row.stylePresetId,
+    goshuinchoColorRetain: isGoshuinchoColorRetain(row.goshuinchoColorRetain)
+      ? row.goshuinchoColorRetain
+      : undefined,
     commonPrompt: row.commonPrompt,
     story: row.story,
     negativePrompt: row.negativePrompt,
@@ -815,6 +819,7 @@ export class SqliteStoryboardRepository implements StoryboardRepositoryPort {
         tone: storyboard.tone,
         toneDescription: storyboard.toneDescription,
         stylePresetId: storyboard.stylePresetId,
+        goshuinchoColorRetain: storyboard.goshuinchoColorRetain,
         commonPrompt: storyboard.commonPrompt,
         story: storyboard.story,
         negativePrompt: storyboard.negativePrompt,
@@ -832,6 +837,7 @@ export class SqliteStoryboardRepository implements StoryboardRepositoryPort {
           tone: storyboard.tone,
           toneDescription: storyboard.toneDescription,
           stylePresetId: storyboard.stylePresetId,
+          goshuinchoColorRetain: storyboard.goshuinchoColorRetain,
           commonPrompt: storyboard.commonPrompt,
           story: storyboard.story,
           negativePrompt: storyboard.negativePrompt,

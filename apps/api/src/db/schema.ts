@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   index,
   integer,
+  real,
   sqliteTable,
   text,
   uniqueIndex,
@@ -112,6 +113,9 @@ export const storyboards = sqliteTable(
     tone: text("tone").notNull(),
     toneDescription: text("tone_description").notNull().default(""),
     stylePresetId: text("style_preset_id").references(() => stylePresets.id),
+    goshuinchoColorRetain: real("goshuincho_color_retain")
+      .notNull()
+      .default(0.2),
     commonPrompt: text("common_prompt").notNull().default(""),
     story: text("story").notNull().default(""),
     negativePrompt: text("negative_prompt").notNull().default(""),

@@ -1,7 +1,7 @@
 import type { ImageGenerationPort } from "@gen-story/application";
 import {
   DEFAULT_GEMINI_IMAGE_MODEL,
-  UKIYO_E_STYLE_PRESET_ID,
+  isCodexOnlyStylePreset,
 } from "@gen-story/shared";
 
 import {
@@ -39,8 +39,12 @@ export class AutomaticImageGenerationAdapter implements ImageGenerationPort {
       }
     }
 
-    if (input.inputJson.stylePresetId === UKIYO_E_STYLE_PRESET_ID) {
-      const detail = `Ukiyo-e Woodblock uses Codex for Automatic generation. Codex: ${codexError}. Check Codex and retry.`;
+    const stylePresetId = input.inputJson.stylePresetId;
+    if (
+      typeof stylePresetId === "string" &&
+      isCodexOnlyStylePreset(stylePresetId)
+    ) {
+      const detail = `This style preset uses Codex for Automatic generation. Codex: ${codexError}. Check Codex and retry.`;
       console.log(`[Image generation] ${input.requestId}: failed; ${detail}`);
       throw new Error(detail);
     }

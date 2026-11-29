@@ -149,6 +149,7 @@ export type StoryboardDto = {
   tone: string;
   toneDescription: string;
   stylePresetId: string | null;
+  goshuinchoColorRetain?: 0.2 | 0.4 | 0.6;
   commonPrompt: string;
   story: string;
   negativePrompt: string;
@@ -501,6 +502,9 @@ export {
   DEFAULT_IMAGE_GENERATION_MODEL,
   DEFAULT_GEMINI_IMAGE_MODEL,
   UKIYO_E_STYLE_PRESET_ID,
+  GOSHUINCHO_STYLE_PRESET_ID,
+  CODEX_ONLY_STYLE_PRESET_IDS,
+  isCodexOnlyStylePreset,
   isGeminiImageModel,
 } from "./image-generation-models";
 export type { ImageGenerationModelOption } from "./image-generation-models";

@@ -482,7 +482,7 @@ const applyApprovedChangeProposalTool: McpToolDefinition = {
   name: "apply_approved_change_proposal",
   title: "Apply an approved change proposal",
   description:
-    "Write the approved items of a change proposal through the application's own use cases. Only items the operator approved are written, and every base revision is rechecked first: if a target changed after the proposal was made, nothing is written and the proposal is marked conflicted.",
+    "Write the approved items of a change proposal through the application's own use cases. A stale target marks the proposal conflicted before any items are written. Storyboard items can still be applied after a revision change when their current field value matches the reviewed value.",
   inputShape: GetChangeProposalInputSchema.shape,
   readOnly: false,
   handler: async (context, rawInput) => {

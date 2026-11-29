@@ -428,6 +428,7 @@ describe("reviseChangeProposalItem", () => {
       approved,
       "item_1",
       {
+        before: "hand-edited tone",
         after: "bright joy",
         baseRevision: "2026-08-16T00:00:00.000Z",
       },
@@ -435,6 +436,7 @@ describe("reviseChangeProposalItem", () => {
     );
 
     expect(revised.items[0]).toMatchObject({
+      before: "hand-edited tone",
       after: "bright joy",
       baseRevision: "2026-08-16T00:00:00.000Z",
       approval: "pending",
@@ -450,7 +452,7 @@ describe("reviseChangeProposalItem", () => {
       reviseChangeProposalItem(
         proposal,
         "item_missing",
-        { after: "x", baseRevision: "rev" },
+        { before: "old", after: "x", baseRevision: "rev" },
         "t",
       ),
     ).toThrow(/not found/);
@@ -466,7 +468,7 @@ describe("reviseChangeProposalItem", () => {
       reviseChangeProposalItem(
         proposal,
         "item_1",
-        { after: "x", baseRevision: "rev" },
+        { before: "old", after: "x", baseRevision: "rev" },
         "t",
       ),
     ).toThrow(/already-applied/);

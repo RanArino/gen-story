@@ -64,11 +64,17 @@ Explicit Gemini and GPT Image selections retain the existing API/mock behavior;
 previous saved selections are preserved. The image selection is independent of
 the text/vision runtime in Settings. Character sheets always use Automatic.
 
-For **Ukiyo-e Woodblock**, Automatic uses Codex alone for scene images and test
-samples, including retries and regeneration. If Codex is unavailable or times
-out, the image fails and can be retried. Use the model selector to explicitly
-choose an API model. Run the seed command below to refresh a previously seeded
-Ukiyo-e preset in place. Existing images and saved project prompts are preserved.
+For **Ukiyo-e Woodblock** and **Goshuincho Vermilion**, Automatic uses Codex for
+scene images and test samples, including retries and regeneration. If Codex is
+unavailable or times out, the image fails and can be retried. Use the model
+selector to explicitly choose an API model. Run the seed command below to add
+Goshuincho Vermilion or refresh these system presets in place.
+
+Every Goshuincho image, from any model, is color-graded after generation.
+Only the graded image is kept. In the Storyboard's style settings, choose
+how much color remains outside crimson and vermilion (20%, 40%, or 60%).
+The default is 20%. The choice applies to future renders. To update an
+existing local install, run the database migration before seeding.
 
 The app works without a Gemini key for photo analysis and story setup using
 deterministic local fallbacks. Explicit API image choices without their provider's
@@ -116,7 +122,7 @@ Populate the database with a demo project and three scenes to explore the UI wit
 pnpm --filter @gen-story/api db:seed
 ```
 
-The script prints the project URL when complete. It also seeds the eleven
+The script prints the project URL when complete. It also seeds the twelve
 built-in image style presets (idempotent — safe to re-run).
 
 ## Generate Style Preview Images (Optional)
@@ -125,18 +131,18 @@ The storyboard style gallery shows a preview image per style preset. The heart
 in a preset's top-right corner marks it as a favorite; favorites are listed first
 and are remembered in that browser (localStorage). The script
 generates one base image, then restyles that same image into every other style
-(OpenAI's "character anchor" pattern), so all eleven previews show the same
+(OpenAI's "character anchor" pattern), so all twelve previews show the same
 subject and differ only by visual style.
 
 ```sh
-# Render all eleven previews
+# Render all twelve previews
 OPENAI_API_KEY=... pnpm tsx scripts/generate-style-previews.ts
 
 # Regenerate only specific styles using the cached base
 pnpm tsx scripts/generate-style-previews.ts "Anime Movie" "Film Photo"
 
 # Regenerate the Codex-rendered previews with a local Codex subscription
-pnpm tsx scripts/generate-style-previews.ts ukiyo-e-woodblock radiant-cel-cgi
+pnpm tsx scripts/generate-style-previews.ts ukiyo-e-woodblock radiant-cel-cgi goshuincho-vermilion
 
 # Force the base image to be regenerated
 pnpm tsx scripts/generate-style-previews.ts --fresh-base
@@ -220,9 +226,9 @@ CLI session attaches to; you do not need to run or configure this yourself.
 The agent reads current values, records a **change proposal**, and can apply
 only the items you approved in the app. Nothing is written by the act of
 proposing, and a pending proposal is stored in SQLite, so it survives closing
-the browser and restarting the API. If you edit a field after a proposal was
-made, applying it fails with a visible conflict instead of overwriting your
-edit.
+the browser and restarting the API. Editing an approved target can block the
+batch with a visible conflict. For storyboard fields, the app checks the
+reviewed value, so editing a different field still allows the batch to apply.
 
 There is no way to drive this from a separate, standalone Codex/Claude Code
 terminal session today: a proposal only reaches this app's approval UI when
@@ -275,8 +281,8 @@ API terminal logs each request in structured format:
 
 **Automatic image generation failed** — Check `codex login status` reports ChatGPT
 and Codex CLI is at least 0.164.0. If Codex is unavailable or its limits are reached,
-Ukiyo-e Automatic displays the Codex error and can be retried when Codex is
-available again. For other styles, Automatic needs a paid `GEMINI_API_KEY` or
+Automatic displays a retryable Codex error for Ukiyo-e Woodblock and Goshuincho
+Vermilion. For other styles, Automatic needs a paid `GEMINI_API_KEY` or
 configured Vertex AI for fallback. Each local retry attempts Codex again.
 
 **Placeholder images instead of real ones** — An explicit API model is selected

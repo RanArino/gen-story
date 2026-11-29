@@ -189,6 +189,16 @@ export type Scene = {
   updatedAt: Timestamp;
 };
 
+export const GOSHUINCHO_COLOR_RETAINS = [0.2, 0.4, 0.6] as const;
+export type GoshuinchoColorRetain = (typeof GOSHUINCHO_COLOR_RETAINS)[number];
+export const DEFAULT_GOSHUINCHO_COLOR_RETAIN = 0.2;
+
+export function isGoshuinchoColorRetain(
+  value: unknown,
+): value is GoshuinchoColorRetain {
+  return GOSHUINCHO_COLOR_RETAINS.some((retain) => value === retain);
+}
+
 export type Storyboard = {
   id: StoryboardId;
   projectId: ProjectId;
@@ -199,6 +209,7 @@ export type Storyboard = {
   tone: string;
   toneDescription: string;
   stylePresetId: StylePresetId | null;
+  goshuinchoColorRetain: GoshuinchoColorRetain;
   commonPrompt: string;
   story: string;
   negativePrompt: string;
@@ -366,6 +377,7 @@ export type CreateStoryboardInput = {
   tone?: string;
   toneDescription?: string;
   stylePresetId?: StylePresetId | null;
+  goshuinchoColorRetain?: GoshuinchoColorRetain;
   commonPrompt?: string;
   story?: string;
   negativePrompt?: string;
@@ -565,6 +577,8 @@ export function createStoryboard(input: CreateStoryboardInput): Storyboard {
     tone: trimOptionalText(input.tone),
     toneDescription: trimOptionalText(input.toneDescription),
     stylePresetId: input.stylePresetId ?? null,
+    goshuinchoColorRetain:
+      input.goshuinchoColorRetain ?? DEFAULT_GOSHUINCHO_COLOR_RETAIN,
     commonPrompt: (input.commonPrompt ?? "").trim(),
     story: (input.story ?? "").trim(),
     negativePrompt: (input.negativePrompt ?? "").trim(),

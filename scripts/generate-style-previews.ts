@@ -1,25 +1,25 @@
-// Generates the eleven style-preview images for the storyboard style gallery.
+// Generates the twelve style-preview images for the storyboard style gallery.
 //
 // ONE base image is generated (text-to-image), then restyled into every other
-// style via image-to-image editing — so all eleven previews show the SAME person
+// style via image-to-image editing — so all twelve previews show the SAME person
 // in the SAME pose and composition, differing only by visual style. This is
 // OpenAI's recommended "character anchor" pattern (gpt-image prompting guide).
 //
 // The base image is cached to data/style-preview-base.png so re-runs do not
-// regenerate it. You can also regenerate a single style instead of all ten.
+// regenerate it. You can also regenerate a single style instead of all twelve.
 //
 // Usage (from the repository root):
 //   OPENAI_API_KEY=... pnpm tsx scripts/generate-style-previews.ts
-//     -> renders all eleven previews (reusing the cached base if present)
+//     -> renders all twelve previews (reusing the cached base if present)
 //   pnpm tsx scripts/generate-style-previews.ts "Anime Movie" "Film Photo"
 //     -> regenerates only the named styles (base reused, no waste)
 //   pnpm tsx scripts/generate-style-previews.ts --fresh-base
 //     -> forces the base image to be regenerated
 //
 // OPENAI_API_KEY may also live in a repo-root .env / .env.local file.
-// Ukiyo-e and Radiant Cel CGI restyle the shared base through the local Codex
-// subscription. With a cached base, a run of only those needs just the Codex
-// login.
+// Ukiyo-e, Radiant Cel CGI, and Goshuincho Vermilion restyle the shared base
+// through the local Codex subscription. With a cached base, these need only a
+// Codex login.
 //
 // Output: apps/web/public/style-previews/<derived-name>.jpg for each preset.
 
@@ -29,12 +29,19 @@ import { fileURLToPath } from "node:url";
 
 import { runCodexImageGeneration } from "../apps/api/src/agent-runtime/stateless/codex-image-generation.ts";
 import {
+  gradeKeyColor,
+  KEY_COLOR_GRADES,
+} from "../apps/api/src/generation/key-color-grade.ts";
+import {
   generateBaseImage,
   restyleImage,
   toPreviewJpeg,
 } from "../apps/api/src/generation/style-preview-renderer.ts";
 import { loadEnvFile } from "../apps/api/src/server.ts";
-import { UKIYO_E_STYLE_PRESET_ID } from "../packages/shared/src/image-generation-models.ts";
+import {
+  GOSHUINCHO_STYLE_PRESET_ID,
+  UKIYO_E_STYLE_PRESET_ID,
+} from "../packages/shared/src/image-generation-models.ts";
 import {
   SYSTEM_STYLE_PRESETS,
   stylePreviewFileName,
@@ -54,6 +61,7 @@ const BASE_CACHE_PATH = join(REPO_ROOT, "data/style-preview-base.png");
 const CODEX_PREVIEW_PRESET_IDS = new Set([
   UKIYO_E_STYLE_PRESET_ID,
   "system-radiant-cel-cgi",
+  GOSHUINCHO_STYLE_PRESET_ID,
 ]);
 
 // Load env vars the same way the API server does, so the key can live in a
@@ -217,6 +225,8 @@ async function main(): Promise<void> {
       fullImage = await restyleImage({ apiKey, baseImage, prompt });
     }
 
+    const grade = KEY_COLOR_GRADES[preset.id];
+    if (grade) fullImage = await gradeKeyColor(fullImage, "image/png", grade);
     const bytes = await toPreviewJpeg(fullImage);
     await writeFile(join(OUT_DIR, fileName), bytes);
     console.log(`done (${bytes.byteLength} bytes)`);

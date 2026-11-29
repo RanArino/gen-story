@@ -1,4 +1,4 @@
-// Single source of truth for the eleven built-in (system-scope) style presets.
+// Single source of truth for the twelve built-in (system-scope) style presets.
 // Imported by scripts/seed.ts (to seed the style_presets table) and by
 // scripts/generate-style-previews.ts (to render preview images).
 //
@@ -13,7 +13,10 @@
 // subjects with the preset's intended provider. Check the provider and effective
 // inputs before attributing style drift across runs to the prompt.
 
-import { UKIYO_E_STYLE_PRESET_ID } from "../packages/shared/src/image-generation-models.ts";
+import {
+  GOSHUINCHO_STYLE_PRESET_ID,
+  UKIYO_E_STYLE_PRESET_ID,
+} from "../packages/shared/src/image-generation-models.ts";
 
 export type SystemStylePreset = {
   id: string;
@@ -102,6 +105,14 @@ export const SYSTEM_STYLE_PRESETS: SystemStylePreset[] = [
       "Cel-shaded 3D animation in photoreal worlds, with radiant natural light, glowing skies, and sparkling water.",
     prompt:
       "Render the entire scene as a cel-shaded 3D CGI animation still. Give characters a toon shader with crisp two-tone shading, thin clean contour lines, and anime-style faces with large expressive eyes and simplified features, so they read clearly as animated characters rather than real people. Place them inside a richly detailed, photoreal 3D environment with physically accurate materials and depth. Saturate the frame with natural light: radiant low sun, sky light glowing through windows, volumetric god rays, drifting light particles, luminous halation around highlights, and subtle prismatic lens flares. Treat water, glass, and wet surfaces as a showcase wherever they appear: mirror-like reflections, refracted color, beads of droplets, ripples, and glittering points of light. Fill the sky with vivid, deep blues, warm gold-to-pink gradients, and sharply detailed, sunlit clouds. Keep the palette vivid but harmonious, shadows cool and transparent, and the mood nostalgic and bittersweet. Carry the subject, setting, composition, and time of day from the scene and its references. Avoid photographic faces, thick outlines on the environment, chibi proportions, plastic materials, and dull or muddy color.",
+  },
+  {
+    id: GOSHUINCHO_STYLE_PRESET_ID,
+    name: "Goshuincho Vermilion",
+    description:
+      "Brush-and-sumi-ink painting on washi where only crimson and vermilion stay vivid and other colors fade toward monochrome.",
+    prompt:
+      "Paint the entire scene with a brush in sumi ink on warm off-white washi paper, in the manner of a hand-brushed sumi-e illustration. Build every form from confident brush strokes of varying width, with dry-brush texture where the brush runs low on ink, and model tone with layered ink washes that pool and fade into the paper. Show fine washi fibers across the whole image. Keep the scene as it is in the scene description and its references: the same layout, landmarks, buildings, people, poses, and proportions; do not invent, move, or remove elements. Lay thin, translucent washes of muted color over the ink, and paint crimson, vermilion, and scarlet surfaces with dense, opaque vermilion pigment so they are the strongest color accents. If the scene has no red surfaces, do not add any red objects. Carry the time of day and emotion from the scene. Use this brush-and-ink rendering when other directions describe a different treatment. Do not add seal stamps, calligraphy, written characters, text, borders, or frames. Avoid pencil hatching, soft watercolor blooms without ink structure, photographic shading, smooth digital gradients, and saturated non-red colors.",
   },
   {
     id: "system-ai-auto",

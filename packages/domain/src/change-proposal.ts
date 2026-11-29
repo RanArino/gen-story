@@ -357,6 +357,7 @@ export function reviseChangeProposalItem(
   proposal: ChangeProposal,
   itemId: ChangeProposalItemId,
   revision: {
+    before: unknown;
     after: unknown;
     rationale?: string;
     baseRevision: SemanticTargetRevision;
@@ -375,6 +376,7 @@ export function reviseChangeProposalItem(
     item.id === itemId
       ? {
           ...item,
+          before: revision.before,
           after: revision.after,
           rationale: trimRequired(
             revision.rationale ?? item.rationale,

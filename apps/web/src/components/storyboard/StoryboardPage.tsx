@@ -21,7 +21,15 @@ import type {
   StylePresetDto,
   TestGenerationBatchDto,
 } from "@gen-story/shared";
-import { RECOMMENDED_NEGATIVE_FENCE } from "@gen-story/shared";
+import {
+  GOSHUINCHO_STYLE_PRESET_ID,
+  RECOMMENDED_NEGATIVE_FENCE,
+} from "@gen-story/shared";
+import {
+  DEFAULT_GOSHUINCHO_COLOR_RETAIN,
+  GOSHUINCHO_COLOR_RETAINS,
+  isGoshuinchoColorRetain,
+} from "@gen-story/domain";
 import {
   AiJobCanceledError,
   analyzeProjectPhotos,
@@ -212,6 +220,7 @@ export function StoryboardPage({ projectId }: { projectId: string }) {
     id: string;
     status: string;
   } | null>(null);
+  const [savingGoshuinchoColor, setSavingGoshuinchoColor] = useState(false);
   const [testBatch, setTestBatch] = useState<TestGenerationBatchDto | null>(
     null,
   );
@@ -551,6 +560,29 @@ export function StoryboardPage({ projectId }: { projectId: string }) {
     } finally {
       setAnalyzingPhotos(false);
       setActiveAiJob(null);
+    }
+  }
+
+  async function saveGoshuinchoColorRetain(goshuinchoColorRetain: number) {
+    if (!sbId || !isGoshuinchoColorRetain(goshuinchoColorRetain)) return;
+    setSavingGoshuinchoColor(true);
+    setError(null);
+    try {
+      const updated = await upsertStoryboard(sbId, {
+        projectId,
+        goshuinchoColorRetain,
+      });
+      setStoryboard((value) =>
+        value
+          ? { ...value, goshuinchoColorRetain: updated.goshuinchoColorRetain }
+          : value,
+      );
+    } catch (error) {
+      setError(
+        error instanceof Error ? error.message : t("scenes.failedStyle"),
+      );
+    } finally {
+      setSavingGoshuinchoColor(false);
     }
   }
 
@@ -1380,6 +1412,37 @@ export function StoryboardPage({ projectId }: { projectId: string }) {
                   {t("style.createCustom")}
                 </button>
               </div>
+              {storyboard.stylePresetId === GOSHUINCHO_STYLE_PRESET_ID && (
+                <label
+                  className={`${styles.sceneField} ${styles.goshuinchoColorSetting}`}
+                >
+                  <span className={styles.fieldLabel}>
+                    {t("style.goshuinchoColorRetain")}
+                  </span>
+                  <select
+                    className={styles.fieldInput}
+                    value={
+                      storyboard.goshuinchoColorRetain ??
+                      DEFAULT_GOSHUINCHO_COLOR_RETAIN
+                    }
+                    disabled={savingGoshuinchoColor}
+                    onChange={(event) =>
+                      void saveGoshuinchoColorRetain(Number(event.target.value))
+                    }
+                  >
+                    {GOSHUINCHO_COLOR_RETAINS.map((value) => (
+                      <option key={value} value={value}>
+                        {t(
+                          value === DEFAULT_GOSHUINCHO_COLOR_RETAIN
+                            ? "style.goshuinchoColorDefault"
+                            : "style.goshuinchoColorOption",
+                          { percent: value * 100 },
+                        )}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <StylePresetGallery
                 presets={stylePresets}
                 selectedId={storyboard.stylePresetId}

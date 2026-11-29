@@ -33,6 +33,7 @@ import { LocalProgressEvents } from "../jobs/local-progress-events";
 import { SqliteJobQueue } from "../jobs/sqlite-job-queue";
 import { GeminiImageGenerationAdapter } from "../generation/gemini-image-generation";
 import { MockImageGenerationAdapter } from "../generation/mock-image-generation";
+import { KeyColorGradeImageGenerationAdapter } from "../generation/key-color-grade-image-generation";
 import { RoutingImageGenerationAdapter } from "../generation/routing-image-generation";
 import { AutomaticImageGenerationAdapter } from "../generation/automatic-image-generation";
 import { CodexImageGenerationAdapter } from "../generation/codex-image-generation";
@@ -236,14 +237,17 @@ export function createApiContext(
   );
   // Explicit API choices retain their existing no-credential mock behavior.
   // Automatic requires a real provider and never silently returns a mock.
-  const imageGeneration = new RoutingImageGenerationAdapter(
-    geminiImageGeneration ?? new MockImageGenerationAdapter(objectStorage),
-    openaiApiKey
-      ? new OpenAiImageGenerationAdapter(objectStorage, openaiApiKey, {
-          requestIntervalMs: imageGenerationIntervalMs,
-        })
-      : new MockImageGenerationAdapter(objectStorage),
-    automaticImageGeneration,
+  const imageGeneration = new KeyColorGradeImageGenerationAdapter(
+    new RoutingImageGenerationAdapter(
+      geminiImageGeneration ?? new MockImageGenerationAdapter(objectStorage),
+      openaiApiKey
+        ? new OpenAiImageGenerationAdapter(objectStorage, openaiApiKey, {
+            requestIntervalMs: imageGenerationIntervalMs,
+          })
+        : new MockImageGenerationAdapter(objectStorage),
+      automaticImageGeneration,
+    ),
+    objectStorage,
   );
 
   // R1.1/R1.2/R2.1: a single env var selects the runtime for every

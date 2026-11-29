@@ -193,6 +193,7 @@ export function toStoryboardDto(
     tone: storyboard.tone,
     toneDescription: storyboard.toneDescription,
     stylePresetId: storyboard.stylePresetId,
+    goshuinchoColorRetain: storyboard.goshuinchoColorRetain,
     commonPrompt: storyboard.commonPrompt,
     story: storyboard.story,
     negativePrompt: storyboard.negativePrompt,

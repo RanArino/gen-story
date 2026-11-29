@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 
 import {
   appendAdjustmentsToCommonPrompt,
@@ -16,6 +17,7 @@ import {
   createProjectPhotoAnalysis,
   createScene,
   createStoryboard,
+  type GoshuinchoColorRetain,
   createStylePreset,
   createTemplateScene,
   createTestGenerationBatch,
@@ -425,6 +427,7 @@ export type UpsertStoryboardInput = {
   tone?: string;
   toneDescription?: string;
   stylePresetId?: string | null;
+  goshuinchoColorRetain?: GoshuinchoColorRetain;
   commonPrompt?: string;
   story?: string;
   negativePrompt?: string;
@@ -539,6 +542,9 @@ export async function upsertStoryboard(
       toneDescription:
         input.toneDescription ?? existingStoryboard?.toneDescription ?? "",
       stylePresetId: effectiveStylePresetId,
+      goshuinchoColorRetain:
+        input.goshuinchoColorRetain ??
+        existingStoryboard?.goshuinchoColorRetain,
       commonPrompt,
       story,
       negativePrompt:
@@ -1570,6 +1576,7 @@ export async function reviseChangeProposalItemUseCase(
       proposal,
       input.itemId,
       {
+        before: snapshot.value,
         after: input.after,
         rationale: input.rationale,
         baseRevision: snapshot.revision,
@@ -1700,11 +1707,9 @@ export type ApplyChangeProposalInput = {
   changeProposalId: string;
 };
 
-// Accepts only a proposal ID. Re-verifies every approved item's base
-// revision against the target's current live value before writing anything:
-// any stale item marks the whole proposal "conflicted" (preserved, not
-// discarded) instead of applying a partial or stale result. Repeating a
-// successful apply is a no-op that returns the already-applied proposal.
+// Checks all approved items before writing. A storyboard revision can change
+// when an unrelated field is saved, so compare the reviewed field on mismatch.
+// Repeating a successful apply returns the already-applied proposal.
 export async function applyChangeProposal(
   deps: ApplicationDependencies,
   input: ApplyChangeProposalInput,
@@ -1735,7 +1740,11 @@ export async function applyChangeProposal(
       const snapshot = await getSemanticTargetSnapshot(deps, item.target);
       if (isFailure(snapshot)) return snapshot;
 
-      if (snapshot.revision !== item.baseRevision) {
+      if (
+        snapshot.revision !== item.baseRevision &&
+        (item.target.entityType !== "storyboard" ||
+          !isDeepStrictEqual(snapshot.value, item.before))
+      ) {
         const conflicted = markChangeProposalConflicted(proposal, now());
         await deps.changeProposals.save(conflicted);
         await publishChangeProposalEvent(deps, "conflicted", conflicted, {

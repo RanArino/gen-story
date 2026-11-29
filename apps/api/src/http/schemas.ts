@@ -26,6 +26,9 @@ export const UpsertStoryboardSchema = z.object({
   toneDescription: z.string().optional(),
   status: z.enum(["draft", "editing", "ready", "completed"]).optional(),
   stylePresetId: z.string().nullable().optional(),
+  goshuinchoColorRetain: z
+    .union([z.literal(0.2), z.literal(0.4), z.literal(0.6)])
+    .optional(),
   commonPrompt: z.string().optional(),
   story: z.string().optional(),
   negativePrompt: z.string().optional(),

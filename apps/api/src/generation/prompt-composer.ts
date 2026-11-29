@@ -1,4 +1,12 @@
-import { UKIYO_E_STYLE_PRESET_ID } from "@gen-story/shared";
+import {
+  GOSHUINCHO_STYLE_PRESET_ID,
+  UKIYO_E_STYLE_PRESET_ID,
+} from "@gen-story/shared";
+
+const PLAIN_DIRECTION_STYLE_PRESET_IDS = new Set([
+  UKIYO_E_STYLE_PRESET_ID,
+  GOSHUINCHO_STYLE_PRESET_ID,
+]);
 
 const CAMERA_DESCRIPTORS: Record<string, string> = {
   Wide: "extreme wide shot, high camera angle, overwhelming scale, deep atmospheric perspective",
@@ -105,7 +113,7 @@ export function composeImagePrompt(input: {
   if (stylePresetPrompt) segments.push(stylePresetPrompt);
   if (commonPrompt.trim()) segments.push(commonPrompt.trim());
   if (story.trim()) segments.push(story.trim());
-  if (stylePresetId === UKIYO_E_STYLE_PRESET_ID) {
+  if (stylePresetId && PLAIN_DIRECTION_STYLE_PRESET_IDS.has(stylePresetId)) {
     if (cameraDirection) segments.push(`Framing: ${cameraDirection}`);
     if (imagePrompt) segments.push(imagePrompt);
     if (emotion) segments.push(`Emotion: ${emotion}`);

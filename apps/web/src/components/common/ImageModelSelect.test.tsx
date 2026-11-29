@@ -73,19 +73,26 @@ describe("Image model selection", () => {
     expect(values.get("gen-story:image-model")).toBe("auto");
   });
 
-  it("describes Codex-only Automatic for Ukiyo-e and keeps explicit choices", () => {
-    renderSelector("system-ukiyoe-woodblock");
-    const selector = screen.getByRole("combobox");
-    expect(
-      screen.getByRole("option", { name: "Automatic (Codex only)" }),
-    ).toBeTruthy();
-    expect(
-      screen.getByText(messages.imageModel.automaticCodexOnlyDescription),
-    ).toBeTruthy();
-    expect(
-      screen.queryByText(messages.imageModel.automaticDescription),
-    ).toBeNull();
-    fireEvent.change(selector, { target: { value: "gemini-3.1-flash-image" } });
-    expect(values.get("gen-story:image-model")).toBe("gemini-3.1-flash-image");
-  });
+  it.each(["system-ukiyoe-woodblock", "system-goshuincho-vermilion"])(
+    "describes Codex-only Automatic for %s and keeps explicit choices",
+    (stylePresetId) => {
+      renderSelector(stylePresetId);
+      const selector = screen.getByRole("combobox");
+      expect(
+        screen.getByRole("option", { name: "Automatic (Codex only)" }),
+      ).toBeTruthy();
+      expect(
+        screen.getByText(messages.imageModel.automaticCodexOnlyDescription),
+      ).toBeTruthy();
+      expect(
+        screen.queryByText(messages.imageModel.automaticDescription),
+      ).toBeNull();
+      fireEvent.change(selector, {
+        target: { value: "gemini-3.1-flash-image" },
+      });
+      expect(values.get("gen-story:image-model")).toBe(
+        "gemini-3.1-flash-image",
+      );
+    },
+  );
 });
