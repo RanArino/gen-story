@@ -1,5 +1,9 @@
 import {
   applyApprovedDirection,
+  clampDirectionToTemplate,
+  validateDirectionTemplateBounds,
+  type FilmTemplate,
+  type FilmTemplateBounds,
   directionContentProblems,
   enforceDirectionLocks,
   isDirectionStale,
@@ -7,12 +11,19 @@ import {
   validateDirectionContent,
   type FilmAspect,
   type FilmDirectionContent,
+  type FilmDirectionField,
+  type FilmDirectionResolution,
   type FilmDirectionLocks,
   type FilmDirectionProposal,
   type FilmSceneDirection,
   type FilmTreatment,
 } from "@gen-story/domain";
 import type { FilmRepositoryPort } from "./film";
+
+export interface FilmTemplateCatalogPort {
+  list(): readonly FilmTemplate[];
+  get(id: string): FilmTemplate | undefined;
+}
 
 export interface FilmDirectionRepositoryPort {
   list(projectId: string): Promise<FilmDirectionProposal[]>;
@@ -35,6 +46,7 @@ export interface FilmDirectionPlanChapter {
 export interface FilmDirectionPlanRequest {
   scope: "film" | "chapter";
   filmTitle: string;
+  template?: Pick<FilmTemplate, "name" | "bounds" | "fixed">;
   story: string;
   outputAspect: FilmAspect;
   chapters: FilmDirectionPlanChapter[];
@@ -84,25 +96,29 @@ export function settlePlannedChapters(
       raw.content as FilmDirectionContent,
       chapter.locks,
     );
+    const withKeptScenes = {
+      ...content,
+      scenes: content.scenes.map(
+        (scene, i) => chapter.scenes[i]!.keep ?? scene,
+      ),
+    };
     settled.set(chapter.chapterId, {
-      content: {
-        ...content,
-        scenes: content.scenes.map(
-          (scene, i) => chapter.scenes[i]!.keep ?? scene,
-        ),
-      },
+      content: request.template
+        ? clampDirectionToTemplate(withKeptScenes, request.template.bounds)
+        : withKeptScenes,
     });
   }
   return settled;
 }
 
-/** Applies a user's edits to a proposal that has not been approved yet. */
+/** Applies a user's edits to a proposal under review, or a manual revision of an applied one. */
 export async function updateFilmDirection(
   repository: FilmDirectionRepositoryPort,
   input: {
     projectId: string;
     id: string;
     content: unknown;
+    bounds?: FilmTemplateBounds;
     sceneIds: string[];
     now: string;
   },
@@ -111,12 +127,27 @@ export async function updateFilmDirection(
     (p) => p.id === input.id,
   );
   if (!proposal) throw new Error("AI direction not found.");
-  if (proposal.status !== "proposed")
-    throw new Error("Only a proposed AI direction can be edited.");
+  if (proposal.status !== "proposed" && proposal.status !== "approved")
+    throw new Error("Only a proposed or applied AI direction can be edited.");
   validateDirectionContent(input.content, input.sceneIds);
+  if (input.bounds)
+    validateDirectionTemplateBounds(input.content, input.bounds);
+  // After approval the saved treatment owns the Chapter name and captions, so a manual revision
+  // of an applied direction changes only camera, light and sound and keeps the reviewed text.
+  const content: FilmDirectionContent =
+    proposal.status === "approved" && proposal.content
+      ? {
+          ...input.content,
+          chapterName: proposal.content.chapterName,
+          scenes: input.content.scenes.map((scene, i) => ({
+            ...scene,
+            captions: proposal.content!.scenes[i]!.captions,
+          })),
+        }
+      : input.content;
   const updated = {
     ...proposal,
-    content: input.content,
+    content,
     updatedAt: input.now,
   };
   await repository.save(updated);
@@ -137,6 +168,8 @@ export async function approveFilmDirection(
     sceneIds: string[];
     expectedRevision: number;
     now: string;
+    /** Choices for values that both the draft and a newer manual edit changed. */
+    resolutions?: Partial<Record<FilmDirectionField, FilmDirectionResolution>>;
   },
 ): Promise<{ proposal: FilmDirectionProposal; treatment: FilmTreatment }> {
   const all = await repository.list(input.projectId);
@@ -152,7 +185,7 @@ export async function approveFilmDirection(
     throw new Error("Film changed in another editor. Reload before approving.");
   const approved = transitionDirection(proposal, "approved", input.now);
   const updated = {
-    ...applyApprovedDirection(treatment, approved),
+    ...applyApprovedDirection(treatment, approved, input.resolutions),
     revision: treatment.revision + 1,
   };
   if (!(await films.save(updated, treatment.revision)))

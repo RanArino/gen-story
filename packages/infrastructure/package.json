@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./film": "./src/index.ts"
+    "./film": "./src/index.ts",
+    "./camera-preview": "./src/cinematic/camera-preview.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -13,6 +14,7 @@
     "build": "tsc --noEmit"
   },
   "dependencies": {
+    "@gen-story/domain": "workspace:*",
     "ajv": "8.20.0",
     "puppeteer-core": "25.15.0",
     "typescript": "^5.0.0"

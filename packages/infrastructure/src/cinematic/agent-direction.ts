@@ -1,9 +1,20 @@
+import {
+  clampDirectionToTemplate,
+  frameLayoutFor,
+  resolveFrameLayout,
+  type FilmTemplate,
+} from "@gen-story/domain";
 import type { ResolvedRenderPlan } from "../contracts/types.js";
 import type { RuntimeChapter, RuntimeInput } from "../index.js";
 import { rngFor } from "./math.js";
 import { chapterCopy, chapterTimeline, sealDirection } from "./project.js";
+import {
+  cameraForMove,
+  type ApprovedSceneDirection,
+} from "./camera-preview.js";
+
+export { cameraForMove, type ApprovedSceneDirection };
 import type {
-  CameraKey,
   CinematicDirection,
   CinematicScene,
   CinematicScore,
@@ -15,32 +26,6 @@ import type {
  * Structural copy of the approved, user-reviewed Agent direction (domain `FilmDirectionContent`).
  * Only named, bounded choices arrive here; this module converts them to exact keys and events.
  */
-export interface ApprovedSceneDirection {
-  sceneId: string;
-  camera: {
-    move:
-      | "hold"
-      | "push-in"
-      | "pull-out"
-      | "pan-left"
-      | "pan-right"
-      | "tilt-up"
-      | "tilt-down"
-      | "climb"
-      | "walk-in"
-      | "reveal";
-    focus: { x: number; y: number };
-    speed: number;
-  };
-  effects: { rays: number; motes: number; leaves: number; warmth: number };
-  footsteps: "none" | "gravel" | "stone" | "stair";
-  ambience: { wind: number; stream: number };
-  sounds: {
-    sound: "bird-chirp" | "suzu" | "clap" | "temple-bell" | "low-swell";
-    at: number;
-    gain: number;
-  }[];
-}
 export interface ApprovedChapterDirection {
   music: {
     tempoBpm: number;
@@ -57,65 +42,6 @@ export interface ApprovedChapterDirection {
 const clamp = (v: number, lo: number, hi: number) =>
   Math.min(hi, Math.max(lo, v));
 const round = (v: number) => Math.round(v * 1e4) / 1e4;
-
-/** Named move → camera keys (p 0..1; fx/fy focus; z ≥ 1 zoom over the whole photo) and bob. */
-export function cameraForMove(
-  camera: ApprovedSceneDirection["camera"],
-  walking: boolean,
-): { keys: CameraKey[]; bob: number } {
-  const { x, y } = camera.focus;
-  const a = 0.35 + 0.65 * clamp(camera.speed, 0, 1);
-  const key = (p: number, fx: number, fy: number, z: number): CameraKey => ({
-    p,
-    fx: round(clamp(fx, 0, 1)),
-    fy: round(clamp(fy, 0, 1)),
-    z: round(z),
-  });
-  const span = 0.3 * a,
-    near = 1.35 + 0.35 * a;
-  let keys: CameraKey[];
-  switch (camera.move) {
-    case "hold":
-      keys = [key(0, x, y, 1), key(1, x, y, 1 + 0.04 * a)];
-      break;
-    case "push-in":
-    case "walk-in":
-      keys = [key(0, 0.5, 0.5, 1), key(1, x, y, 1 + 0.65 * a)];
-      break;
-    case "pull-out":
-      keys = [key(0, x, y, 1 + 0.65 * a), key(1, 0.5, 0.5, 1)];
-      break;
-    case "reveal":
-      keys = [
-        key(0, x, y, 1 + 1.1 * a),
-        key(0.7, 0.5, 0.5, 1),
-        key(1, 0.5, 0.5, 1),
-      ];
-      break;
-    case "pan-left":
-      keys = [key(0, x + span, y, near), key(1, x - span, y, near)];
-      break;
-    case "pan-right":
-      keys = [key(0, x - span, y, near), key(1, x + span, y, near)];
-      break;
-    case "tilt-up":
-      keys = [key(0, x, y + span, near), key(1, x, y - span, near)];
-      break;
-    case "tilt-down":
-      keys = [key(0, x, y - span, near), key(1, x, y + span, near)];
-      break;
-    case "climb":
-      // Start low on the stairs and rise toward the focus while drawing closer.
-      keys = [
-        key(0, x, Math.max(y + span, 0.8), 1.3),
-        key(0.55, x, (y + Math.max(y + span, 0.8)) / 2, 1.3 + 0.25 * a),
-        key(1, x, y, 1.45 + 0.35 * a),
-      ];
-      break;
-  }
-  const walkingMove = camera.move === "climb" || camera.move === "walk-in";
-  return { keys, bob: walking && walkingMove ? round(1.6 + 1.6 * a) : 0 };
-}
 
 const ROOT = { C: 0, D: 2, Eb: 3, E: 4, F: 5, G: 7, A: 9, Bb: 10 } as const;
 const NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
@@ -170,6 +96,7 @@ export function scoreForDirection(
   duration: number,
   seed: number,
   sfxLevel: number,
+  fixedInstrumentation = false,
 ): { score: CinematicScore; steps: CinematicDirection["steps"] } {
   const music = approved.music;
   const rng = rngFor(seed, 31);
@@ -257,7 +184,7 @@ export function scoreForDirection(
     swell(Math.min(0.6, duration / 4), 0.7);
     if (music.arc !== "steady" && duration > 8)
       swell(duration * (music.arc === "fall" ? 0.25 : 0.6), 0.6);
-  } else if (music.fromPrevious === "lift")
+  } else if (!fixedInstrumentation && music.fromPrevious === "lift")
     swell(Math.min(0.6, duration / 4), 0.5);
 
   const steps: CinematicDirection["steps"] = [];
@@ -307,7 +234,7 @@ export function scoreForDirection(
           sound: "clap",
           params: { gain: round(clamp(gain, 0.05, 1.5)) },
         });
-      else events.push({ t, sound: "suzu", params: { gain: round(gain) } });
+      else events.push({ t, sound: s.sound, params: { gain: round(gain) } });
     }
   });
   // Ambience beds follow each photo: keyed at scene midpoints, silent at the edges.
@@ -414,6 +341,7 @@ export function directApprovedChapter(
   chapter: RuntimeChapter,
   timingPlan: ResolvedRenderPlan,
   approved: ApprovedChapterDirection,
+  template?: FilmTemplate,
 ): { direction: CinematicDirection; fingerprint: string } {
   const { duration, seed, assets, windows } = chapterTimeline(
     input,
@@ -427,15 +355,30 @@ export function directApprovedChapter(
     throw new Error(
       "The approved direction no longer matches this Chapter's photos. Ask the AI for a new direction.",
     );
+  const effective = template
+    ? clampDirectionToTemplate(approved, template.bounds)
+    : approved;
+  const fixed = template?.fixed;
+  const fixedScore = fixed?.music;
   const { score, steps } = scoreForDirection(
-    approved,
+    fixedScore
+      ? {
+          ...effective,
+          music: {
+            ...effective.music,
+            instruments: fixedScore.instruments,
+            tempoBpm: (fixedScore.tempoBpm[0] + fixedScore.tempoBpm[1]) / 2,
+          },
+        }
+      : effective,
     windows,
     duration,
     seed,
     chapter.settings?.sfxLevel ?? 1,
+    Boolean(fixedScore),
   );
   const scenes: CinematicScene[] = windows.map((w, i) => {
-    const scene = approved.scenes[i]!;
+    const scene = effective.scenes[i]!;
     const { keys, bob } = cameraForMove(
       scene.camera,
       scene.footsteps !== "none",
@@ -444,6 +387,14 @@ export function directApprovedChapter(
       id: w.id,
       image: w.image,
       framing: "follow",
+      // The photo fills this box; template default, then the user's Film and photo layout.
+      ...(template && {
+        frame: resolveFrameLayout(
+          frameLayoutFor(template.frame, input.outputAspect ?? "16:9"),
+          input.layout,
+          input.sceneLayouts?.[w.id],
+        ),
+      }),
       t0: w.t0,
       t1: w.t1,
       fadeIn: w.fadeIn,
@@ -452,7 +403,15 @@ export function directApprovedChapter(
       camera: keys,
     };
   });
-  const leaves = approved.scenes.some((s) => s.effects.leaves > 0);
+  const leaves = effective.scenes.some((s) => s.effects.leaves > 0);
+  const copy = chapterCopy(input, chapter, scenes);
+  const params = lookCurves(effective, windows, duration);
+  if (fixed) {
+    params.warm = [[0, fixed.look.warm]];
+    params.cool = [[0, fixed.look.cool]];
+    params.vignette = [[0, fixed.look.vignette]];
+  }
+  const creditsStart = Math.max(scenes.at(-1)!.t0, duration - 1.5);
   const direction: CinematicDirection = {
     schema: "film.cinematic-direction@1",
     projectId: input.projectId,
@@ -465,22 +424,39 @@ export function directApprovedChapter(
     profile: input.outputProfile ?? "landscape-1080p30@1",
     assets,
     scenes,
-    params: lookCurves(approved, windows, duration),
+    params,
+    ...(fixed && {
+      layout: fixed.layout,
+      transition: fixed.transitions[0].kind,
+      captionStyle: fixed.captions,
+    }),
     options: {
       rays: 9,
       motes: 72,
       leaves: leaves ? 18 : 0,
       leafColors: ["#9bb84f", "#c3cc62", "#e1b64e", "#7ea23e", "#d98f3e"],
       light: [255, 236, 190],
-      coolWash: "#5f7b94",
-      warmWash: "#ffbf70",
-      grain: 0.06,
-      transitionGlow: 0.12,
+      coolWash: fixed?.look.coolWash ?? "#5f7b94",
+      warmWash: fixed?.look.warmWash ?? "#ffbf70",
+      grain: fixed?.look.grain ?? 0.06,
+      transitionGlow: fixed?.transitions[0].kind === "card-slide" ? 0 : 0.12,
     },
     steps,
-    ...chapterCopy(input, chapter, scenes),
+    ...copy,
+    titleCard: fixed?.structure.titleCard === false ? null : copy.titleCard,
     slates: [],
-    credits: null,
+    credits: fixed?.structure.credits
+      ? {
+          display: "",
+          name: chapter.title,
+          show: {
+            in: creditsStart,
+            fadeIn: 0.5,
+            out: duration - 0.35,
+            fadeOut: 0.35,
+          },
+        }
+      : null,
     score,
   };
   return sealDirection(direction, timingPlan);

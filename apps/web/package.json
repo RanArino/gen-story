@@ -12,6 +12,8 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@gen-story/domain": "workspace:*",
+    "@gen-story/infrastructure": "workspace:*",
     "@gen-story/shared": "workspace:*",
     "next": "^16.0.0",
     "next-intl": "^4.12.0",
