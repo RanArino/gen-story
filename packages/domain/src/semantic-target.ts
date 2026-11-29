@@ -123,12 +123,8 @@ export function semanticTargetKey(target: SemanticTarget): string {
   return `${target.entityType}:${target.entityId}#${target.field}`;
 }
 
-// A proposal's "base revision" is the target entity's updatedAt at the
-// moment the agent read it. Neither Storyboard nor ProjectPhotoAnalysis has
-// a dedicated per-field version column, so the whole-row updatedAt is the
-// revision: coarser than per-field, but conflict-safe (any concurrent edit
-// to the row invalidates a stale proposal, which is the direction that
-// matters for M2's apply-time check).
+// The base revision is the target entity's updatedAt when it was read.
+// A different row revision can reflect a change outside the semantic target.
 export type SemanticTargetRevision = string;
 
 export type SemanticTargetSnapshot = {

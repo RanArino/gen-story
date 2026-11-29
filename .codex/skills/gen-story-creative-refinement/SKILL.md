@@ -74,9 +74,9 @@ Address fields by target object, not by column name or UI label. Call
 | `@character-policy` | `{ entityType: "storyboard", field: "characterPolicy" }` | The one-time character decision. Read and propose it as `{ "mode": "featured" | "background_only" | "none", "prompt": string }`; the prompt is visible in the GUI and is sent to image generation. |
 | `@scene` (per scene) | `{ entityType: "scene", field: "scene" }` | A scene is addressed as one unit — prompt, emotion, camera, lighting, motion are only meaningful reviewed together, not as separate targets. |
 
-Every read returns a `revision` for its target. A proposal is bound to the
-revision it was read from; if the operator edits that entity afterwards, apply
-fails with a conflict instead of overwriting their edit.
+Every read returns a `revision` for its target. When a storyboard revision
+changes, apply checks the current field against the reviewed value. A different
+value blocks the batch. Scene and photo-analysis targets use the row revision.
 
 ## Tools
 

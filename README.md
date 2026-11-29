@@ -226,9 +226,9 @@ CLI session attaches to; you do not need to run or configure this yourself.
 The agent reads current values, records a **change proposal**, and can apply
 only the items you approved in the app. Nothing is written by the act of
 proposing, and a pending proposal is stored in SQLite, so it survives closing
-the browser and restarting the API. If you edit a field after a proposal was
-made, applying it fails with a visible conflict instead of overwriting your
-edit.
+the browser and restarting the API. Editing an approved target can block the
+batch with a visible conflict. For storyboard fields, the app checks the
+reviewed value, so editing a different field still allows the batch to apply.
 
 There is no way to drive this from a separate, standalone Codex/Claude Code
 terminal session today: a proposal only reaches this app's approval UI when

@@ -257,6 +257,66 @@ describe("creative direction and change proposal routes", () => {
     expect(storyboard?.stylePresetId).toBeNull();
   });
 
+  it("applies approved storyboard fields after an unrelated storyboard edit", async () => {
+    const changes = {
+      story: "An early morning walk",
+      commonPrompt: "Soft morning light",
+      negativePrompt: "No harsh shadows",
+      characterPolicy: {
+        mode: "background_only",
+        prompt: "Keep people incidental",
+      },
+    };
+    const proposal = await seedProposal(
+      Object.entries(changes).map(([field, after]) => ({
+        target: {
+          entityType: "storyboard",
+          entityId: "storyboard_project_a",
+          field,
+        },
+        after,
+        rationale: "Refine the morning walk.",
+      })),
+    );
+    for (const item of proposal.items) {
+      const decision = await request(
+        "POST",
+        `/api/change-proposals/${proposal.id}/items/${item.id}/decision`,
+        { approval: "approved" },
+      );
+      expect(decision.status).toBe(200);
+    }
+
+    const edited = await request(
+      "PUT",
+      "/api/storyboards/storyboard_project_a",
+      {
+        projectId: "project_a",
+        tone: "hand-edited tone",
+      },
+    );
+    expect(edited.status).toBe(200);
+
+    const applied = await request(
+      "POST",
+      `/api/change-proposals/${proposal.id}/apply`,
+    );
+    expect(applied.status).toBe(200);
+    expect(
+      (applied.body as ChangeProposalDto).applyOutcome?.appliedItemIds,
+    ).toEqual(proposal.items.map((item) => item.id));
+    expect(
+      await deps.storyboards.findById("storyboard_project_a"),
+    ).toMatchObject({
+      tone: "hand-edited tone",
+      story: changes.story,
+      commonPrompt: changes.commonPrompt,
+      negativePrompt: changes.negativePrompt,
+      characterPolicy: changes.characterPolicy.mode,
+      characterPrompt: changes.characterPolicy.prompt,
+    });
+  });
+
   it("selects a choice option and applies the selected value", async () => {
     const proposal = await seedProposal();
     const itemId = proposal.items[0]!.id;
@@ -319,6 +379,9 @@ describe("creative direction and change proposal routes", () => {
     expect(revised.status).toBe(200);
     expect(revisedBody.status).toBe("pending");
     expect(revisedBody.items[0]!.approval).toBe("pending");
+    expect(revisedBody.items[0]!.before).toMatchObject({
+      title: "hand-edited tone",
+    });
 
     await request(
       "POST",
