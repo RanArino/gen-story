@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
   DEFAULT_IMAGE_GENERATION_MODEL,
   IMAGE_GENERATION_MODELS,
+  UKIYO_E_STYLE_PRESET_ID,
 } from "@gen-story/shared";
 
 const IMAGE_MODEL_STORAGE_KEY = "gen-story:image-model";
@@ -43,12 +44,16 @@ export function ImageModelSelect({
   value,
   onChange,
   disabled,
+  stylePresetId,
 }: {
   value: string;
   onChange: (model: string) => void;
   disabled?: boolean;
+  stylePresetId?: string | null;
 }) {
   const t = useTranslations("imageModel");
+  const descriptionId = useId();
+  const codexOnly = stylePresetId === UKIYO_E_STYLE_PRESET_ID;
   return (
     <label
       style={{
@@ -60,16 +65,28 @@ export function ImageModelSelect({
     >
       <span style={{ color: "#52606d", fontWeight: 600 }}>{t("label")}</span>
       <select
+        aria-describedby={value === "auto" ? descriptionId : undefined}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         disabled={disabled}
       >
         {IMAGE_GENERATION_MODELS.map((option) => (
           <option key={option.id} value={option.id}>
-            {option.label}
+            {option.id === "auto"
+              ? t(codexOnly ? "automaticCodexOnly" : "automatic")
+              : option.label}
           </option>
         ))}
       </select>
+      {value === "auto" && (
+        <span id={descriptionId} style={{ fontSize: 12 }}>
+          {t(
+            codexOnly
+              ? "automaticCodexOnlyDescription"
+              : "automaticDescription",
+          )}
+        </span>
+      )}
     </label>
   );
 }

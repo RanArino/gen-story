@@ -1,3 +1,5 @@
+import { UKIYO_E_STYLE_PRESET_ID } from "@gen-story/shared";
+
 const CAMERA_DESCRIPTORS: Record<string, string> = {
   Wide: "extreme wide shot, high camera angle, overwhelming scale, deep atmospheric perspective",
   "Extreme Wide":
@@ -44,16 +46,6 @@ const EMOTION_DESCRIPTORS: Record<string, string> = {
   Gratitude: "warm emotional resonance, gentle light, connected atmosphere",
 };
 
-const MOTION_DESCRIPTORS: Record<string, string> = {
-  "Slow pan":
-    "slow lateral camera sweep, implied gentle motion across the frame",
-  Static: "locked-off static composition, no implied camera movement",
-  "Zoom in":
-    "subject-centred framing, foreground pulls toward camera, subtle compression",
-  "Zoom out": "expanding field of view, environment reveals around subject",
-  Tracking: "subject mid-motion, dynamic framing with implied camera follow",
-};
-
 const TONE_COLOR_MODIFIERS: Record<string, string> = {
   warm: "warm color palette, dominant amber and gold tones",
   cinematic: "desaturated cinematic palette, teal and orange color grade",
@@ -85,8 +77,8 @@ export function composeImagePrompt(input: {
   emotion: string;
   cameraDirection: string;
   lightingDirection: string;
-  motionDirection: string;
   tone: string;
+  stylePresetId?: string | null;
   stylePresetPrompt: string | null;
   commonPrompt: string;
   story: string;
@@ -100,8 +92,8 @@ export function composeImagePrompt(input: {
     emotion,
     cameraDirection,
     lightingDirection,
-    motionDirection,
     tone,
+    stylePresetId,
     stylePresetPrompt,
     commonPrompt,
     story,
@@ -113,18 +105,24 @@ export function composeImagePrompt(input: {
   if (stylePresetPrompt) segments.push(stylePresetPrompt);
   if (commonPrompt.trim()) segments.push(commonPrompt.trim());
   if (story.trim()) segments.push(story.trim());
-  segments.push(CAMERA_DESCRIPTORS[cameraDirection] ?? "cinematic framing");
-  if (imagePrompt) segments.push(imagePrompt);
-  segments.push(
-    EMOTION_DESCRIPTORS[emotion] ?? "emotional cinematic atmosphere",
-  );
-  segments.push(
-    LIGHTING_DESCRIPTORS[lightingDirection] ?? "cinematic lighting",
-  );
-  if (MOTION_DESCRIPTORS[motionDirection])
-    segments.push(MOTION_DESCRIPTORS[motionDirection]);
-  segments.push(depthSuffix(cameraDirection));
-  if (TONE_COLOR_MODIFIERS[tone]) segments.push(TONE_COLOR_MODIFIERS[tone]);
+  if (stylePresetId === UKIYO_E_STYLE_PRESET_ID) {
+    if (cameraDirection) segments.push(`Framing: ${cameraDirection}`);
+    if (imagePrompt) segments.push(imagePrompt);
+    if (emotion) segments.push(`Emotion: ${emotion}`);
+    if (lightingDirection) segments.push(`Light: ${lightingDirection}`);
+    if (tone) segments.push(`Tone: ${tone}`);
+  } else {
+    segments.push(CAMERA_DESCRIPTORS[cameraDirection] ?? "cinematic framing");
+    if (imagePrompt) segments.push(imagePrompt);
+    segments.push(
+      EMOTION_DESCRIPTORS[emotion] ?? "emotional cinematic atmosphere",
+    );
+    segments.push(
+      LIGHTING_DESCRIPTORS[lightingDirection] ?? "cinematic lighting",
+    );
+    segments.push(depthSuffix(cameraDirection));
+    if (TONE_COLOR_MODIFIERS[tone]) segments.push(TONE_COLOR_MODIFIERS[tone]);
+  }
 
   if (negativePrompt && negativePrompt.trim()) {
     segments.push(`avoid: ${negativePrompt.trim()}`);

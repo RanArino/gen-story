@@ -1,0 +1,32 @@
+{
+  "tool": "review_record",
+  "input": {
+    "subjectDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "subject": "test",
+    "reviewer": "test reviewer",
+    "verdict": "accept",
+    "notes": "Synthetic test review.",
+    "candidate": "missing"
+  },
+  "cli": [
+    "review",
+    "record",
+    "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "--subject",
+    "test",
+    "--reviewer",
+    "test reviewer",
+    "--verdict",
+    "accept",
+    "--notes",
+    "Synthetic test review.",
+    "--dry-run",
+    "--candidate",
+    "missing"
+  ],
+  "expected": {
+    "ok": false,
+    "errorCodes": ["FS_SEMANTIC_INVALID"],
+    "mutationKinds": []
+  }
+}
