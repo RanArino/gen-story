@@ -1,3 +1,4 @@
+import { equalPhotoDurationMs, MIN_TIMED_PHOTO_MS } from "@gen-story/domain";
 // The deterministic compiler. Pure functions: callers pass digest-verified registry entries, font
 // manifests, and the media lock. Output is one Resolved Render Plan per Chapter plus its timing
 // proposal; nothing here touches the filesystem, the clock, or randomness.
@@ -203,19 +204,34 @@ function timingInput(
   const spread = settings.emphasis ?? 0.5;
   const pacing = settings.pacing ?? 1;
   const t = input.recipe.timing;
+  const durationMs = chapter.durationMs;
+  const exact = durationMs !== undefined;
   return {
-    chapter,
+    chapter: exact
+      ? {
+          ...chapter,
+          limitMs: null,
+          scenes: chapter.scenes.map((s, i) => ({
+            sceneId: s.sceneId,
+            durationMs: equalPhotoDurationMs(
+              durationMs,
+              chapter.scenes.length,
+              i,
+            ),
+          })),
+        }
+      : chapter,
     chapterPath: `/chapters/${index}`,
     fps: PROFILES[input.treatment.shared.outputProfile]!.fps,
-    titleMs: typography.titleMs ?? 3000,
-    overlapMs: transition.overlapMs ?? 0,
-    gapMs: transition.gapMs ?? 0,
+    titleMs: exact ? 0 : (typography.titleMs ?? 3000),
+    overlapMs: exact ? 0 : (transition.overlapMs ?? 0),
+    gapMs: exact ? 0 : (transition.gapMs ?? 0),
     cut: {
       preferredSceneMs: Math.round(t.preferredSceneMs / pacing),
-      minSceneMs: t.minSceneMs,
+      minSceneMs: exact ? MIN_TIMED_PHOTO_MS : t.minSceneMs,
       maxSceneMs: t.maxSceneMs,
-      minHoldMs: t.minHoldMs,
-      beatMs: t.beatQuantized ? input.media.beatMs : null,
+      minHoldMs: exact ? MIN_TIMED_PHOTO_MS : t.minHoldMs,
+      beatMs: !exact && t.beatQuantized ? input.media.beatMs : null,
     },
     weights: scenes.map((s) => 1 + (s.emphasis - 0.5) * spread),
   };
@@ -651,13 +667,15 @@ export function compileChapters(input: CompileInput): CompiledChapter[] {
     );
     const digest = proposalDigest(proposal);
 
-    // Segment windows: title, then each scene starting `overlap` before the previous end (or `gap` after it).
-    const segments: ResolvedRenderPlan["segments"] = [
-      { kind: "title", sceneId: null, startMs: 0, endMs: proposal.titleMs },
-    ];
+    // Explicit Chapter timing starts with the first photo. The cinematic renderer overlays the title.
+    const exact = chapter.durationMs !== undefined;
+    const sceneOffset = exact ? 0 : 1;
+    const segments: ResolvedRenderPlan["segments"] = exact
+      ? []
+      : [{ kind: "title", sceneId: null, startMs: 0, endMs: proposal.titleMs }];
     for (const s of proposal.scenes) {
       const startMs =
-        segments.at(-1)!.endMs - proposal.overlapMs + proposal.gapMs;
+        (segments.at(-1)?.endMs ?? 0) - proposal.overlapMs + proposal.gapMs;
       segments.push({
         kind: "scene",
         sceneId: s.sceneId,
@@ -774,20 +792,28 @@ export function compileChapters(input: CompileInput): CompiledChapter[] {
           ).layers,
         });
       } else {
-        const scene = scenes[i - 1]!;
+        const sceneIndex = i - sceneOffset;
+        const scene = scenes[sceneIndex]!;
         usedMedia.set(
           scene.media.asset,
           mediaEntry(input, scene.media.asset, at).sha256,
         );
         const laid = call(
           layout,
-          base(i, i - 1, "scene", layout.active, layout.params, scene),
+          base(i, sceneIndex, "scene", layout.active, layout.params, scene),
           at,
         ).layers;
         const moved = call(
           motion,
           {
-            ...base(i, i - 1, "scene", motion.active, motion.params, scene),
+            ...base(
+              i,
+              sceneIndex,
+              "scene",
+              motion.active,
+              motion.params,
+              scene,
+            ),
             upstream: laid,
           },
           at,
@@ -797,7 +823,7 @@ export function compileChapters(input: CompileInput): CompiledChapter[] {
           layer: layerOf(surface),
           nodes: call(
             surface,
-            base(i, i - 1, "scene", surface.active, surface.params, scene),
+            base(i, sceneIndex, "scene", surface.active, surface.params, scene),
             at,
           ).layers,
         });
@@ -806,7 +832,7 @@ export function compileChapters(input: CompileInput): CompiledChapter[] {
             layer: effect.active.manifest.layer,
             nodes: call(
               effect,
-              base(i, i - 1, "scene", effect.active, effect.params, scene),
+              base(i, sceneIndex, "scene", effect.active, effect.params, scene),
               at,
             ).layers,
           });
@@ -817,7 +843,7 @@ export function compileChapters(input: CompileInput): CompiledChapter[] {
             typography,
             base(
               i,
-              i - 1,
+              sceneIndex,
               "scene",
               typography.active,
               typography.params,
@@ -829,7 +855,7 @@ export function compileChapters(input: CompileInput): CompiledChapter[] {
         audio.push(
           ...call(
             sound,
-            base(i, i - 1, "scene", sound.active, sound.params, scene),
+            base(i, sceneIndex, "scene", sound.active, sound.params, scene),
             at,
           ).audio,
         );
@@ -847,7 +873,7 @@ export function compileChapters(input: CompileInput): CompiledChapter[] {
 
     // Transitions: one call per adjacent pair, envelopes applied to the two segment groups.
     const under: PainterNode[] = [];
-    for (let i = 1; i < segments.length; i += 1) {
+    for (let i = 1; !exact && i < segments.length; i += 1) {
       const prev = segments[i - 1]!;
       const next = segments[i]!;
       const window =

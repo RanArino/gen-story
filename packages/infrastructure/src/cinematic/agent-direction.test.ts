@@ -16,6 +16,7 @@ import {
   paperCardBox,
   paperNoteFrame,
   photoBox,
+  showAlpha,
 } from "./math.js";
 import { validateDirection } from "./validate.js";
 import { previewFrame, previewLayout } from "./camera-preview.js";
@@ -325,6 +326,33 @@ describe("approved Agent direction", () => {
     expect(quiet.direction.scenes[0]!.bob).toBe(0);
     expect(quiet.fingerprint).not.toBe(memory.fingerprint);
   });
+  it("fits a readable title inside the shortest timed Chapter", () => {
+    const { direction } = directApprovedChapter(
+      input,
+      { ...chapter, durationMs: 1000, scenes: [chapter.scenes[0]!] },
+      {
+        ...timingPlan,
+        segments: [
+          { kind: "scene", sceneId: "stairs", startMs: 0, endMs: 1000 },
+        ],
+        timing: {
+          ...timingPlan.timing,
+          proposal: {
+            ...timingPlan.timing.proposal,
+            runtimeMs: 1000,
+            overlapMs: 0,
+          },
+        },
+      },
+      { ...approved(), scenes: [approved().scenes[0]!] },
+      loadFilmTemplateCatalog().get("quiet-cinema")!,
+    );
+    const { show } = direction.titleCard!;
+    expect(showAlpha(show, 0.25)).toBe(1);
+    expect(showAlpha(show, 0.75)).toBe(1);
+    expect(showAlpha(show, 1)).toBe(0);
+    expect(direction.credits).toBeNull();
+  });
   it("materializes a valid portrait direction with follow framing and the reviewed copy", () => {
     const { direction, fingerprint } = directApprovedChapter(
       input,
@@ -339,7 +367,10 @@ describe("approved Agent direction", () => {
       "follow",
     ]);
     expect(direction.scenes[0]!.bob).toBeGreaterThan(0);
-    expect(direction.titleCard?.display).toBe("石段の先の社");
+    expect(direction.titleCard).toEqual({
+      display: "石段の先の社",
+      show: { in: 0.15, fadeIn: 0.6, out: 1.1, fadeOut: 0.5 },
+    });
     expect(direction.captions).toHaveLength(1);
     expect(direction.captions[0]).toMatchObject({
       text: "一段ずつ",

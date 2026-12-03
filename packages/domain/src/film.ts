@@ -1,6 +1,20 @@
 import type { FilmLayoutOverride } from "./film-layout";
 import { layoutOverrideError } from "./film-layout";
 
+export const MIN_TIMED_PHOTO_MS = 1000;
+export const MAX_CHAPTER_DURATION_MS = 600_000;
+
+export function equalPhotoDurationMs(
+  totalMs: number,
+  count: number,
+  index: number,
+): number {
+  return (
+    Math.floor((totalMs * (index + 1)) / count) -
+    Math.floor((totalMs * index) / count)
+  );
+}
+
 export type FilmRecipe = string;
 export const FILM_ASPECTS = ["16:9", "9:16", "1:1"] as const;
 export type FilmAspect = (typeof FILM_ASPECTS)[number];
@@ -22,6 +36,8 @@ export interface FilmChapter {
     sfxLevel?: number;
     visualIntensity?: number;
   };
+  /** When set, the total playback time is divided evenly between the photos. */
+  durationMs?: number;
   scenes: { sceneId: string; durationMs?: number }[];
 }
 export interface FilmTreatment {
@@ -30,6 +46,7 @@ export interface FilmTreatment {
   title: string;
   recipe: FilmRecipe;
   reducedMotion: boolean;
+  backgroundMusic?: boolean;
   /** Absent means 16:9. */
   outputAspect?: FilmAspect;
   sceneCaptions?: Record<string, FilmSceneCaption>;
@@ -110,6 +127,16 @@ export function validateFilm(
     )
       throw new Error(
         "Chapter limits must be positive milliseconds or unlimited.",
+      );
+    if (
+      chapter.durationMs !== undefined &&
+      (!Number.isSafeInteger(chapter.durationMs) ||
+        chapter.durationMs <
+          Math.max(1, chapter.scenes.length) * MIN_TIMED_PHOTO_MS ||
+        chapter.durationMs > MAX_CHAPTER_DURATION_MS)
+    )
+      throw new Error(
+        "Chapter duration must be at most 600 seconds and allow at least one second per photo.",
       );
     for (const [field, value] of Object.entries(chapter.settings ?? {})) {
       const minimum = field === "pacing" ? 0.5 : 0;

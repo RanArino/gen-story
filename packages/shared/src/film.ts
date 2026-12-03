@@ -19,6 +19,8 @@ export interface FilmChapter {
     sfxLevel?: number;
     visualIntensity?: number;
   };
+  /** When set, the total playback time is divided evenly between the photos. */
+  durationMs?: number;
   scenes: { sceneId: string; durationMs?: number }[];
 }
 export interface FilmTreatment {
@@ -27,6 +29,7 @@ export interface FilmTreatment {
   title: string;
   recipe: FilmRecipe;
   reducedMotion: boolean;
+  backgroundMusic?: boolean;
   /** Absent means 16:9. */
   outputAspect?: FilmAspect;
   sceneCaptions?: Record<string, FilmSceneCaption>;
