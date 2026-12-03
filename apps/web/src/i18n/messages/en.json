@@ -248,7 +248,7 @@
       "characterPolicy": "Characters"
     },
     "style": {
-      "goshuinchoColorRetain": "Color retained outside vermilion",
+      "goshuinchoColorRetain": "Color retained outside the accent",
       "goshuinchoColorDefault": "{percent}% (default)",
       "goshuinchoColorOption": "{percent}%",
       "aiRecommend": "AI recommend",

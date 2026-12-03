@@ -40,10 +40,11 @@ any cloud setup. The following features are deliberately excluded from this vers
   Goshuincho Vermilion gallery previews use Codex. Other gallery previews use
   the OpenAI API. Every Goshuincho image, from any model, is color-graded
   after generation. Only the graded image is kept. The Storyboard setting
-  controls how much color is retained outside crimson and vermilion (20% by
-  default, with 40% and 60% available). Retrying a request keeps the strength
-  recorded when it was queued. Previously generated images retain their
-  original appearance.
+  controls how much color is retained outside the accent (20% by default,
+  with 40% and 60% available). The grade prioritizes crimson and vermilion,
+  then falls back to a prominent hue in the rendered image. Retrying a request
+  keeps the strength recorded when it was queued. Previously generated
+  images retain their original appearance.
 - Each scene has a "Follow source photo" control (Off / Low / High), default
   Off, on its card in the storyboard. Off is the long-standing behavior:
   prompt-only, the photo is never sent to the image model. Low and High send
