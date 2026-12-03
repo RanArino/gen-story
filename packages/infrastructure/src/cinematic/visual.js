@@ -928,15 +928,30 @@ function drawCopy(ctx, d, t, W, H, omit, aliases) {
     const card = (c, ending) => {
       if (!c) return;
       const a = showAlpha(c.show, t);
+      if (a <= 0) return;
       const y = ending ? H * 0.4 : H * 0.39;
+      const size = ending ? Math.min(W * 0.08, 83.2) : Math.min(W * 0.15, 160);
+      const overPhoto = !ending && d.scenes[0]?.t0 === 0;
+      if (overPhoto) {
+        const shade = ctx.createLinearGradient(0, y - size, 0, y + size);
+        shade.addColorStop(0, "transparent");
+        shade.addColorStop(0.2, "rgba(0,0,0,0.72)");
+        shade.addColorStop(0.8, "rgba(0,0,0,0.72)");
+        shade.addColorStop(1, "transparent");
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.fillStyle = shade;
+        ctx.fillRect(0, y - size, W, size * 2);
+        ctx.restore();
+      }
       text(
         c.display,
         W / 2,
         y,
-        ending ? Math.min(W * 0.08, 83.2) : Math.min(W * 0.15, 160),
+        size,
         "500",
         a,
-        titleInk,
+        overPhoto ? "#f4efe4" : titleInk,
         "center",
         ending ? 28.3 : 54.4,
         !ending && d.layout !== "paper-cards",

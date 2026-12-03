@@ -93,6 +93,8 @@ export interface FilmChapter {
   title: string;
   /** Absent: the 60,000 ms default. null: the user removed the limit. */
   limitMs?: number | null;
+  /** When set, the total playback time is divided evenly between the photos. */
+  durationMs?: number;
   scenes: { sceneId: string; durationMs?: number }[];
 }
 export interface FilmChapters {

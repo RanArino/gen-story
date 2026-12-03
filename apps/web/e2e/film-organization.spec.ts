@@ -8,6 +8,7 @@ type Chapter = {
   id: string;
   title: string;
   limitMs: number | null;
+  durationMs?: number;
   scenes: { sceneId: string; durationMs?: number }[];
 };
 const scenes = ["Station", "Train", "Arrival", "Street", "Park", "Evening"].map(
@@ -148,6 +149,23 @@ test("organize photos inside the workspace, review an AI draft in place and open
   };
   for (const name of ["Station", "Train", "Arrival"]) await select(name);
   await create("Departure");
+  const departureCard = page.locator("article").filter({
+    has: page.getByRole("heading", { name: "Departure", exact: true }),
+  });
+  const duration = departureCard.getByRole("spinbutton", {
+    name: "Chapter duration (seconds)",
+  });
+  await duration.fill("1");
+  await expect(duration).toHaveAttribute("aria-invalid", "true");
+  await page.getByRole("button", { name: "Save and check timing" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Departure" }),
+  ).toContainText("Enter 3–600 seconds.");
+  expect(state.treatment.revision).toBe(0);
+  await duration.focus();
+  await page.keyboard.press("Backspace");
+  await page.keyboard.type("20");
+  await expect(departureCard.getByText("6.667 s per photo")).toBeVisible();
   // The new Chapter is filtered; reorder its first photo.
   await page.getByRole("button", { name: "Move scene down" }).first().click();
   await expect(
@@ -168,6 +186,7 @@ test("organize photos inside the workspace, review an AI draft in place and open
     .getByRole("dialog", { name: "Move to Chapter" })
     .getByRole("button", { name: /Walk/ })
     .click();
+  await expect(departureCard.getByText("10 s per photo")).toBeVisible();
 
   // Back in the editor: the strip shows both Chapters and selection survives the organizer.
   await page
@@ -177,8 +196,7 @@ test("organize photos inside the workspace, review an AI draft in place and open
   await strip.getByRole("button", { name: "Scene 2: Arrival" }).click();
   await page.getByLabel("Overall film title").fill("Seaside day");
   const save = page.getByRole("button", {
-    name: "Save and check timing",
-    exact: true,
+    name: /^(Save and check timing|Retry save)$/,
   });
   await expect(save).toBeInViewport();
   await page
@@ -193,6 +211,8 @@ test("organize photos inside the workspace, review an AI draft in place and open
   await save.click();
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   expect(state.treatment.title).toBe("Seaside day");
+  expect(state.treatment.chapters[0]?.durationMs).toBe(20000);
+  await expect(page.getByText(/0\.0 \/ 10\.0s/)).toBeVisible();
   expect(
     state.treatment.chapters.map((c) => c.scenes.map((s) => s.sceneId)),
   ).toEqual([
@@ -247,6 +267,13 @@ test("organize photos inside the workspace, review an AI draft in place and open
     },
   ];
   await page.reload();
+  await page
+    .getByRole("button", { name: "Organize photos", exact: true })
+    .click();
+  await expect(duration).toHaveValue("20");
+  await page
+    .getByRole("button", { name: "Back to editing", exact: true })
+    .click();
   await strip.getByRole("button", { name: /Walk/ }).click();
   await expect(
     page.getByText("The AI direction failed: planner unavailable (fixture)."),

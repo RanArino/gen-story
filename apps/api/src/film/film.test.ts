@@ -20,6 +20,7 @@ import {
   type FilmDirectionPlannerPort,
   type FilmDirectionPlanRequest,
 } from "@gen-story/application";
+import type { FilmDetailDto } from "@gen-story/shared";
 import * as filmRuntime from "@gen-story/infrastructure/film";
 import { digestBytes, digestOf } from "@gen-story/infrastructure/film";
 import { createInMemoryApplicationDependencies } from "../test-support/in-memory-application";
@@ -448,6 +449,77 @@ describe("Film artifact HTTP boundary", () => {
     const address = server.address() as { port: number };
     return { ...f, base: `http://127.0.0.1:${address.port}` };
   }
+  it("saves a 20-second Chapter and gives its ten photos two seconds each", async () => {
+    const { base, service, scene, deps } = await serverFixture();
+    const img = await sharp({
+      create: { width: 64, height: 96, channels: 3, background: "#adc5bb" },
+    })
+      .png()
+      .toBuffer();
+    for (const key of ["generated", "original"])
+      await deps.objectStorage.putObject({
+        key: `data/uploads/${key}.png`,
+        body: img,
+        contentType: "image/png",
+      });
+    const additionalScenes = Array.from({ length: 9 }, (_, i) => ({
+      ...scene,
+      id: `scene-${i + 1}`,
+      orderIndex: i + 1,
+      adoptedGeneratedImageId: null,
+    }));
+    for (const extra of additionalScenes) await deps.scenes.save(extra);
+    const draft = treatment();
+    const chapter = draft.chapters[0]!;
+    chapter.scenes = [scene, ...additionalScenes].map(({ id }) => ({
+      sceneId: id,
+    }));
+    chapter.scenes[0]!.durationMs = 7000;
+    const url = `${base}/api/projects/project/film`;
+    const put = (durationMs: number | undefined, expectedRevision: number) =>
+      fetch(url, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...draft,
+          chapters: [{ ...chapter, durationMs }],
+          expectedRevision,
+        }),
+      });
+    expect((await put(9999, 0)).status).toBe(422);
+    expect((await put(20000, 0)).status).toBe(200);
+    const { treatment: saved, preflight } = (await (
+      await fetch(url)
+    ).json()) as FilmDetailDto;
+    expect(saved.chapters[0]!.durationMs).toBe(20000);
+    expect(preflight[0]!.runtimeMs).toBe(20000);
+    expect(preflight[0]!.durations.map((s) => s.durationMs)).toEqual(
+      Array(10).fill(2000),
+    );
+    const approved = await approveAll(service);
+    const prepared = await service.prepare(approved);
+    expect(
+      prepared.compiled[0]!.direction.scenes.map(({ t0, t1 }) => [t0, t1]),
+    ).toEqual(Array.from({ length: 10 }, (_, i) => [i * 2, i * 2 + 2]));
+    expect(prepared.compiled[0]!.direction.titleCard).toMatchObject({
+      display: approved.chapters[0]!.title,
+      show: { in: 0, fadeIn: 0.35, out: 1.65, fadeOut: 0.35 },
+    });
+    const changed = await put(20001, approved.revision);
+    expect(changed.status).toBe(200);
+    const uneven = (await changed.json()) as FilmDetailDto;
+    expect(uneven.preflight[0]!.runtimeMs).toBe(20001);
+    expect(
+      uneven.preflight[0]!.durations.map((s) => s.durationMs).sort(
+        (a, b) => a - b,
+      ),
+    ).toEqual([...Array(9).fill(2000), 2001]);
+    const cleared = await put(undefined, uneven.treatment.revision);
+    expect(cleared.status).toBe(200);
+    const automatic = (await cleared.json()) as FilmDetailDto;
+    expect(automatic.preflight[0]!.durations[0]!.durationMs).toBe(7000);
+  });
+
   it("hides Pulse Cut from offered choices and preserves saved Pulse Cut exports", async () => {
     const { base, repository, service, deps } = await serverFixture();
     const url = `${base}/api/projects/project/film`;

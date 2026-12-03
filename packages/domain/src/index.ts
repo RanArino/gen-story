@@ -202,6 +202,9 @@ export {
 export {
   FILM_ASPECTS,
   FILM_SUBTITLE_MODES,
+  MIN_TIMED_PHOTO_MS,
+  MAX_CHAPTER_DURATION_MS,
+  equalPhotoDurationMs,
   validateFilm,
   normalizeSceneCaptions,
   subtitleLines,

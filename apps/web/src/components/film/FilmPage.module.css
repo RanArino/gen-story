@@ -615,3 +615,42 @@
     grid-row: auto;
   }
 }
+
+.chapterTiming,
+.chapterTiming label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.chapterTiming {
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: #536b5c;
+}
+
+.chapterTiming input {
+  box-sizing: border-box;
+  width: 86px;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1px solid #dce3df;
+  border-radius: 6px;
+  background: #fff;
+  color: #243b30;
+  font: inherit;
+}
+
+.chapterTiming input:focus-visible {
+  outline: 2px solid #91b69e;
+  outline-offset: 2px;
+}
+
+.chapterTiming input[aria-invalid="true"] {
+  border-color: #a8413c;
+}
+
+.invalidTiming {
+  color: #a8413c;
+}

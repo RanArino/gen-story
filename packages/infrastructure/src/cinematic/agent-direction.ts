@@ -412,6 +412,11 @@ export function directApprovedChapter(
     params.vignette = [[0, fixed.look.vignette]];
   }
   const creditsStart = Math.max(scenes.at(-1)!.t0, duration - 1.5);
+  const titleCard =
+    fixed?.structure.titleCard === false ? null : copy.titleCard;
+  const titleEnd = titleCard
+    ? (titleCard.show.out ?? duration) + (titleCard.show.fadeOut ?? 1)
+    : 0;
   const direction: CinematicDirection = {
     schema: "film.cinematic-direction@1",
     projectId: input.projectId,
@@ -443,20 +448,22 @@ export function directApprovedChapter(
     },
     steps,
     ...copy,
-    titleCard: fixed?.structure.titleCard === false ? null : copy.titleCard,
+    titleCard,
     slates: [],
-    credits: fixed?.structure.credits
-      ? {
-          display: "",
-          name: chapter.title,
-          show: {
-            in: creditsStart,
-            fadeIn: 0.5,
-            out: duration - 0.35,
-            fadeOut: 0.35,
-          },
-        }
-      : null,
+    credits:
+      fixed?.structure.credits &&
+      (scenes[0]!.t0 > 0 || creditsStart >= titleEnd)
+        ? {
+            display: "",
+            name: chapter.title,
+            show: {
+              in: creditsStart,
+              fadeIn: 0.5,
+              out: duration - 0.35,
+              fadeOut: 0.35,
+            },
+          }
+        : null,
     score,
   };
   return sealDirection(direction, timingPlan);

@@ -57,6 +57,8 @@ export interface RuntimeChapter {
   id: string;
   title: string;
   limitMs: number | null;
+  /** When set, the total playback time is divided evenly between the photos. */
+  durationMs?: number;
   scenes: { sceneId: string; durationMs?: number }[];
 }
 export interface RuntimeInput {

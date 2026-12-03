@@ -1,5 +1,10 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  equalPhotoDurationMs,
+  MAX_CHAPTER_DURATION_MS,
+  MIN_TIMED_PHOTO_MS,
+} from "@gen-story/domain";
 import { clampDirectionToTemplate } from "@gen-story/domain/film-template";
 import {
   FILM_PHOTO_CROPS,
@@ -7,7 +12,7 @@ import {
   cropPhotoBox,
   resolveFrameLayout,
 } from "@gen-story/domain/film-layout";
-import { useLocale, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import {
   FILM_ASPECTS,
   FILM_CAMERA_MOVES,
@@ -76,6 +81,7 @@ export function FilmPage({ projectId }: { projectId: string }) {
   const language = useLocale() === "ja" ? "ja" : "en";
   const tw = useTranslations("film.workspace");
   const td = useTranslations("film.direction");
+  const format = useFormatter();
   const [detail, setDetail] = useState<FilmDetailDto | null>(null);
   /** The editable treatment; saved with the header Save or before AI/export actions. */
   const [film, setFilm] = useState<FilmTreatment | null>(null);
@@ -212,6 +218,18 @@ export function FilmPage({ projectId }: { projectId: string }) {
           ? "unsaved"
           : "saved";
 
+  function durationError(chapter: FilmTreatment["chapters"][number]) {
+    const min = Math.max(1, chapter.scenes.length) * MIN_TIMED_PHOTO_MS;
+    if (chapter.durationMs === undefined) return null;
+    return chapter.durationMs < min ||
+      chapter.durationMs > MAX_CHAPTER_DURATION_MS
+      ? t("chapterDurationRange", {
+          min: min / 1000,
+          max: MAX_CHAPTER_DURATION_MS / 1000,
+        })
+      : null;
+  }
+
   /**
    * Saves the treatment and any direction edits. Keeps every local edit on failure so the user
    * can retry from the header without losing work. Returns the saved revision.
@@ -222,6 +240,9 @@ export function FilmPage({ projectId }: { projectId: string }) {
     setSaveState("saving");
     try {
       if (dirty) {
+        const invalid = film!.chapters.find((c) => durationError(c));
+        if (invalid)
+          throw new Error(`${invalid.title}: ${durationError(invalid)}`);
         const value = await saveFilm(film!);
         setDetail(value);
         setFilm(value.treatment);
@@ -411,14 +432,25 @@ export function FilmPage({ projectId }: { projectId: string }) {
     shown && sceneIndex !== undefined && sceneIndex >= 0
       ? shown.content.scenes[sceneIndex]!
       : null;
-  const resolvedMs = (id: string | null, chapterId?: string) =>
-    (!dirty
+  const resolvedMs = (id: string | null, chapterId?: string) => {
+    const index = chapter?.scenes.findIndex((s) => s.sceneId === id) ?? -1;
+    const preflightMs = !dirty
       ? detail.preflight
           .find((p) => p.chapterId === chapterId)
           ?.durations.find((s) => s.sceneId === id)?.durationMs
-      : undefined) ??
-    chapter?.scenes.find((s) => s.sceneId === id)?.durationMs ??
-    DEFAULT_SCENE_MS;
+      : undefined;
+    if (preflightMs !== undefined) return preflightMs;
+    if (chapter && index >= 0) {
+      if (chapter.durationMs !== undefined && !durationError(chapter))
+        return equalPhotoDurationMs(
+          chapter.durationMs,
+          chapter.scenes.length,
+          index,
+        );
+      return chapter.scenes[index]!.durationMs ?? DEFAULT_SCENE_MS;
+    }
+    return DEFAULT_SCENE_MS;
+  };
   const draftLabel = chapter ? draftFor(chapter.id) : undefined;
   function changeScene(next: FilmSceneDirectionDto) {
     if (!shown) return;
@@ -504,6 +536,54 @@ export function FilmPage({ projectId }: { projectId: string }) {
     setDialog(null);
     if (destination) setFilter(destination);
   }
+  function chapterTiming(c: FilmTreatment["chapters"][number]) {
+    const invalid = durationError(c);
+    const hintId = `chapter-timing-${c.id}`;
+    const seconds = c.durationMs === undefined ? "" : c.durationMs / 1000;
+    const hint =
+      invalid ??
+      (typeof seconds === "number" && c.scenes.length
+        ? t("photoDuration", {
+            seconds: format.number(seconds / c.scenes.length, {
+              maximumFractionDigits: 3,
+            }),
+          })
+        : null);
+    return (
+      <div className={styles.chapterTiming}>
+        <label>
+          {t("chapterDuration")}
+          <input
+            type="number"
+            min={(Math.max(1, c.scenes.length) * MIN_TIMED_PHOTO_MS) / 1000}
+            max={MAX_CHAPTER_DURATION_MS / 1000}
+            step="0.001"
+            placeholder={t("automaticDuration")}
+            value={seconds}
+            aria-describedby={hint ? hintId : undefined}
+            aria-invalid={!!invalid}
+            onChange={(e) =>
+              changeChapter(c.id, {
+                durationMs:
+                  e.target.value === ""
+                    ? undefined
+                    : Math.round(e.target.valueAsNumber * 1000),
+              })
+            }
+          />
+        </label>
+        {hint && (
+          <span
+            id={hintId}
+            className={invalid ? styles.invalidTiming : undefined}
+          >
+            {hint}
+          </span>
+        )}
+      </div>
+    );
+  }
+
   function reorderScene(
     c: FilmTreatment["chapters"][number],
     at: number,
@@ -772,35 +852,43 @@ export function FilmPage({ projectId }: { projectId: string }) {
             </button>
           </div>
         )}
-        <label>
-          {tw("displayTime")}
-          <input
-            type="number"
-            min="0.001"
-            step="0.1"
-            value={
-              sceneEntry?.durationMs === undefined
-                ? ""
-                : sceneEntry.durationMs / 1000
-            }
-            placeholder={String(resolvedMs(sceneId, chapter.id) / 1000)}
-            onChange={(e) =>
-              changeChapter(chapter.id, {
-                scenes: chapter.scenes.map((s) =>
-                  s.sceneId === sceneId
-                    ? {
-                        ...s,
-                        durationMs:
-                          e.target.value === ""
-                            ? undefined
-                            : Math.round(Number(e.target.value) * 1000),
-                      }
-                    : s,
-                ),
-              })
-            }
-          />
-        </label>
+        {chapter.durationMs === undefined ? (
+          <label>
+            {tw("displayTime")}
+            <input
+              type="number"
+              min="0.001"
+              step="0.1"
+              value={
+                sceneEntry?.durationMs === undefined
+                  ? ""
+                  : sceneEntry.durationMs / 1000
+              }
+              placeholder={String(resolvedMs(sceneId, chapter.id) / 1000)}
+              onChange={(e) =>
+                changeChapter(chapter.id, {
+                  scenes: chapter.scenes.map((s) =>
+                    s.sceneId === sceneId
+                      ? {
+                          ...s,
+                          durationMs:
+                            e.target.value === ""
+                              ? undefined
+                              : Math.round(Number(e.target.value) * 1000),
+                        }
+                      : s,
+                  ),
+                })
+              }
+            />
+          </label>
+        ) : (
+          <p className={ws.note}>
+            {t("photoDuration", {
+              seconds: format.number(resolvedMs(sceneId, chapter.id) / 1000),
+            })}
+          </p>
+        )}
         {directionAdjusted && (
           <p className={ws.note}>{tw("templateDirectionHint")}</p>
         )}
@@ -983,24 +1071,26 @@ export function FilmPage({ projectId }: { projectId: string }) {
         {draftLabel && shown?.content.nameReason && (
           <p className={ws.note}>{shown.content.nameReason}</p>
         )}
-        <label>
-          {t("limit")}
-          <input
-            type="number"
-            min="0.001"
-            step="0.1"
-            placeholder={t("unlimited")}
-            value={chapter.limitMs === null ? "" : chapter.limitMs / 1000}
-            onChange={(e) =>
-              changeChapter(chapter.id, {
-                limitMs:
-                  e.target.value === ""
-                    ? null
-                    : Math.round(Number(e.target.value) * 1000),
-              })
-            }
-          />
-        </label>
+        {chapter.durationMs === undefined && (
+          <label>
+            {t("limit")}
+            <input
+              type="number"
+              min="0.001"
+              step="0.1"
+              placeholder={t("unlimited")}
+              value={chapter.limitMs === null ? "" : chapter.limitMs / 1000}
+              onChange={(e) =>
+                changeChapter(chapter.id, {
+                  limitMs:
+                    e.target.value === ""
+                      ? null
+                      : Math.round(Number(e.target.value) * 1000),
+                })
+              }
+            />
+          </label>
+        )}
         {shown ? (
           <details className={ws.more}>
             <summary>{tw("sharedDirection")}</summary>
@@ -1512,6 +1602,7 @@ export function FilmPage({ projectId }: { projectId: string }) {
                       {tw("showPhotos")}
                     </button>
                   </div>
+                  {chapterTiming(c)}
                   <button
                     className={styles.chapterPreview}
                     aria-label={t("viewChapter", { title: c.title })}

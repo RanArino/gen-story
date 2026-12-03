@@ -59,6 +59,7 @@ const draftSchema = z.object({
       id: z.string().uuid(),
       title: z.string().trim().min(1).max(200),
       limitMs: z.number().int().positive().nullable(),
+      durationMs: z.number().int().positive().optional(),
       scenes: z.array(
         z.object({
           sceneId: z.string().min(1),
