@@ -495,11 +495,13 @@
       "start": "生成を開始",
       "startUnstarted": "未開始のシーンをすべて開始",
       "retryFailed": "失敗したシーンを再試行",
+      "regenerateEdited": "プロンプトを変更したシーンを一括再生成（{count}件）",
       "reviewImages": "画像を確認 →"
     },
     "row": {
       "retry": "再試行",
-      "cancel": "キャンセル"
+      "cancel": "キャンセル",
+      "promptChanged": "プロンプト変更済み"
     },
     "status": {
       "none": "未開始",

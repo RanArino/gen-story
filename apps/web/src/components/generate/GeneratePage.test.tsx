@@ -18,6 +18,7 @@ const createGenerationRequest = vi.fn();
 const listGenerationRequests = vi.fn();
 const listScenes = vi.fn();
 const listStoryboards = vi.fn();
+const previewScenePrompt = vi.fn();
 
 vi.mock("../../lib/api-client", () => ({
   cancelGenerationRequest: vi.fn(),
@@ -26,6 +27,7 @@ vi.mock("../../lib/api-client", () => ({
   listGenerationRequests: (sceneId: string) => listGenerationRequests(sceneId),
   listScenes: (storyboardId: string) => listScenes(storyboardId),
   listStoryboards: (projectId: string) => listStoryboards(projectId),
+  previewScenePrompt: (sceneId: string) => previewScenePrompt(sceneId),
   retryGenerationRequest: vi.fn(),
 }));
 
@@ -136,5 +138,88 @@ describe("GeneratePage bulk start", () => {
         name: "未開始のシーンをすべて開始",
       }),
     ).toBeDefined();
+  });
+});
+
+describe("GeneratePage prompt changes", () => {
+  it("queues only edited scenes with a successful image and refreshes after generation", async () => {
+    const changed = scene("changed", "Changed scene");
+    const unchanged = scene("unchanged", "Unchanged scene");
+    const unstarted = scene("unstarted", "Unstarted scene");
+    const active = scene("active", "Active scene");
+    const legacy = scene("legacy", "Legacy scene");
+    const generated = {
+      ...request("original", changed.id, "succeeded"),
+      inputJson: {
+        prompt: "original prompt",
+        negativePrompt: "original avoid",
+      },
+    };
+    const failed = {
+      ...request("failed", changed.id, "failed"),
+      createdAt: "2026-09-27T00:00:00.000Z",
+      inputJson: { prompt: "edited prompt", negativePrompt: "edited avoid" },
+    };
+    const histories = new Map([
+      [changed.id, [generated, failed]],
+      [unchanged.id, [{ ...generated, sceneId: unchanged.id }]],
+      [
+        active.id,
+        [
+          { ...generated, sceneId: active.id },
+          {
+            ...request("running", active.id, "running"),
+            createdAt: "2026-09-27T00:00:00.000Z",
+          },
+        ],
+      ],
+      [legacy.id, [request("legacy", legacy.id, "succeeded")]],
+    ]);
+    listStoryboards.mockResolvedValue([{ id: "storyboard_1" }]);
+    listScenes.mockResolvedValue([
+      changed,
+      unchanged,
+      unstarted,
+      active,
+      legacy,
+    ]);
+    listGenerationRequests.mockImplementation((id: string) =>
+      Promise.resolve(histories.get(id) ?? []),
+    );
+    previewScenePrompt.mockImplementation((id: string) =>
+      Promise.resolve({
+        prompt: id === unchanged.id ? "original prompt" : "edited prompt",
+        negativePrompt: id === changed.id ? "edited avoid" : "original avoid",
+      }),
+    );
+    createGenerationRequest.mockImplementation(async () => {
+      histories.set(changed.id, [
+        {
+          ...failed,
+          id: "replacement",
+          createdAt: "2026-09-28T00:00:00.000Z",
+          status: "succeeded",
+        },
+        failed,
+        generated,
+      ]);
+    });
+
+    renderPage();
+    const action = await screen.findByRole("button", {
+      name: "Regenerate 1 edited scene",
+    });
+    fireEvent.click(action);
+
+    await waitFor(() => expect(action.isConnected).toBe(false));
+    expect(createGenerationRequest).toHaveBeenCalledExactlyOnceWith(
+      changed.id,
+      {
+        sceneId: changed.id,
+        storyboardId: changed.storyboardId,
+        projectId: changed.projectId,
+        model: "auto",
+      },
+    );
   });
 });
