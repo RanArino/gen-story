@@ -495,11 +495,13 @@
       "start": "Start generation",
       "startUnstarted": "Start all unstarted scenes",
       "retryFailed": "Retry failed scenes",
+      "regenerateEdited": "{count, plural, one {Regenerate # edited scene} other {Regenerate # edited scenes}}",
       "reviewImages": "Review images →"
     },
     "row": {
       "retry": "Retry",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "promptChanged": "Prompt changed"
     },
     "status": {
       "none": "Not started",
