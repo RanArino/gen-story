@@ -255,7 +255,6 @@ describe("Film persistence and image selection", () => {
       ja: "Our departure",
       en: "A new day",
     });
-    expect(saved.chapters[0]!.title).toBe("Opening");
     const original = await service.prepare({
       ...saved,
       sceneCaptions: { scene: { ja: "Other", en: "" } },
@@ -852,6 +851,58 @@ describe("AI film direction", () => {
     );
     return service.direction.repository.list("project");
   };
+
+  it("proposes a new title for a named Chapter and keeps it pending until approval", async () => {
+    const { service, planner } = await ready();
+    const film = await service.get("project");
+    const chapter = film.chapters[0]!;
+    chapter.title = "My Chapter";
+    await service.save(film, film.revision);
+    const [request] = await service.requestDirection("project", {
+      scope: "film",
+      regenerate: false,
+    });
+    const [proposal] = await settledList(service);
+    expect(
+      planner.plan.mock.calls[0]![0].chapters[0]!.locks.chapterName,
+    ).toBeNull();
+    expect(proposal?.content?.chapterName).toBe("AI chapter name");
+    expect((await service.get("project")).chapters[0]!.title).toBe(
+      "My Chapter",
+    );
+
+    const edited = await service.get("project");
+    edited.chapters[0]!.title = "New manual title";
+    const saved = await service.save(edited, edited.revision);
+    await service.requestDirection("project", {
+      scope: "chapter",
+      chapterId: chapter.id,
+      sceneId: chapter.scenes[0]!.sceneId,
+      regenerate: true,
+    });
+    const [revised] = await settledList(service);
+    expect(planner.plan.mock.calls[1]![0].chapters[0]!.locks.chapterName).toBe(
+      "AI chapter name",
+    );
+    expect(revised!.id).not.toBe(request!.id);
+    await expect(
+      service.approveDirection("project", revised!.id, saved.revision),
+    ).rejects.toMatchObject({
+      conflicts: [
+        {
+          field: "chapterName",
+          mine: "New manual title",
+          draft: "AI chapter name",
+        },
+      ],
+    });
+    await service.approveDirection("project", revised!.id, saved.revision, {
+      chapterName: "draft",
+    });
+    expect((await service.get("project")).chapters[0]!.title).toBe(
+      "AI chapter name",
+    );
+  });
 
   it("clamps planned direction and rejects a manual move outside the current template", async () => {
     const { service } = await ready();

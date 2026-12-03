@@ -72,7 +72,7 @@ Keep the existing look; extend it rather than introducing a new style.
   Film settings (template, video size, motion) sit in one row of labelled
   groups that wrap as whole units; the action that opens a dialog sits next to
   the value it changes. The photo organizer owns the Chapter duration control
-  and shows the calculated time per photo on the card.
+  and shows the calculated time per photo and any pending AI title on the card.
 - **Film controls:** match the Film's forest-green and paper palette
   (`#294f3d`, `#536b5c`, `#dce3df`, focus `#91b69e`) in
   `FilmWorkspace.module.css`. Use a switch (`role="switch"` checkbox) for an

@@ -271,9 +271,15 @@ test("organize photos inside the workspace, review an AI draft in place and open
     .getByRole("button", { name: "Organize photos", exact: true })
     .click();
   await expect(duration).toHaveValue("20");
+  await expect(
+    departureCard.getByText("AI title proposal: Morning departure"),
+  ).toBeVisible();
   await page
     .getByRole("button", { name: "Back to editing", exact: true })
     .click();
+  await expect(
+    strip.getByRole("button", { name: /Morning departure/ }),
+  ).toBeVisible();
   await strip.getByRole("button", { name: /Walk/ }).click();
   await expect(
     page.getByText("The AI direction failed: planner unavailable (fixture)."),
@@ -318,6 +324,7 @@ test("organize photos inside the workspace, review an AI draft in place and open
   ).toHaveCount(0);
   await expect(strip.getByText("Applied")).toBeVisible();
   expect(state.approvals).toBe(1);
+  expect(state.treatment.chapters[0]?.title).toBe("Morning departure");
   expect(state.treatment.sceneCaptions["scene-1"]?.ja).toBe("いちばん電車");
 
   // A short, wide window caps the preview height; the frame keeps the video's

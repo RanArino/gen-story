@@ -562,7 +562,12 @@ export class FilmService {
       model: null,
       error: null,
       content: null,
-      base: directionBase(treatment, c.id),
+      base: {
+        ...directionBase(treatment, c.id),
+        chapterName:
+          (base?.status === "proposed" ? base.base?.chapterName : undefined) ??
+          c.title,
+      },
       createdAt: now,
       updatedAt: now,
     }));
@@ -611,7 +616,14 @@ export class FilmService {
       chapters: targets.map((c) => ({
         chapterId: c.id,
         title: c.title,
-        locks: directionLocks(treatment, c.id, existing),
+        locks: {
+          ...directionLocks(treatment, c.id, existing),
+          chapterName: options.sceneId
+            ? base?.status === "proposed"
+              ? (retained?.chapterName ?? c.title)
+              : c.title
+            : null,
+        },
         scenes: c.scenes.map(({ sceneId }) => {
           const image = images.find((i) => i.sceneId === sceneId)!;
           return {

@@ -1593,6 +1593,13 @@ export function FilmPage({ projectId }: { projectId: string }) {
                     <div>
                       <h4>{c.title}</h4>
                       <span>{t("photoCount", { count: c.scenes.length })}</span>
+                      {draftFor(c.id) && (
+                        <p className={styles.draftTitle}>
+                          {t("draftChapterTitle", {
+                            title: shownFor(c.id)!.content.chapterName,
+                          })}
+                        </p>
+                      )}
                     </div>
                     <button
                       aria-label={t("viewChapter", { title: c.title })}
@@ -1732,7 +1739,11 @@ export function FilmPage({ projectId }: { projectId: string }) {
                       onClick={() => select({ chapterId: c.id, sceneId: null })}
                     >
                       <span>{String(index + 1).padStart(2, "0")}</span>
-                      <strong>{c.title}</strong>
+                      <strong>
+                        {state === "proposed"
+                          ? shownFor(c.id)!.content.chapterName
+                          : c.title}
+                      </strong>
                       {state !== "none" && (
                         <span className={`${panel.badge} ${panel[state]}`}>
                           {state === "proposed"
