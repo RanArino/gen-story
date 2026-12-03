@@ -297,18 +297,20 @@ export function compileProjectChapter(
   direction: CinematicDirection,
   timingPlan: ResolvedRenderPlan,
   score: PreparedScore,
+  backgroundMusic = true,
 ) {
   const plan = compileCinematicFilm(paths, direction, score);
-  plan.audio.events.unshift({
-    asset: score.music.path,
-    sha256: score.music.sha256,
-    startMs: 0,
-    durationMs: Math.round(direction.duration * 1000),
-    gain: 1,
-    loop: false,
-    fadeInMs: 0,
-    fadeOutMs: 0,
-  });
+  if (backgroundMusic)
+    plan.audio.events.unshift({
+      asset: score.music.path,
+      sha256: score.music.sha256,
+      startMs: 0,
+      durationMs: Math.round(direction.duration * 1000),
+      gain: 1,
+      loop: false,
+      fadeInMs: 0,
+      fadeOutMs: 0,
+    });
   plan.audio.bgm = {
     ...timingPlan.audio.bgm,
     gain: 0,

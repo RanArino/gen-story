@@ -1164,6 +1164,8 @@
       "export": "Export…",
       "templateDirectionHint": "These choices reflect the current template. A fresh AI draft can tailor the direction to it.",
       "previousTemplate": "{name} (previous template)",
+      "audioSetting": "Audio",
+      "backgroundMusic": "Background music",
       "filmSettings": "Video settings",
       "sizeStalesDirection": "Changing the video size asks for new AI direction.",
       "motionSetting": "Motion",

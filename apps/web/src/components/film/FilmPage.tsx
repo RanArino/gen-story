@@ -1328,7 +1328,6 @@ export function FilmPage({ projectId }: { projectId: string }) {
         </div>
         <details className={ws.settings}>
           <summary>{tw("filmSettings")}</summary>
-          {/* One row: what the film looks like, its frame, and its motion. */}
           <div className={ws.settingsRow}>
             <div className={ws.templateCurrent}>
               <span
@@ -1403,6 +1402,19 @@ export function FilmPage({ projectId }: { projectId: string }) {
                   onChange={(e) => edit({ reducedMotion: e.target.checked })}
                 />
                 {t("reducedMotion")}
+              </label>
+            </div>
+            <div className={ws.settingGroup}>
+              <span className={ws.kicker}>{tw("audioSetting")}</span>
+              <label className={ws.switchField}>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  className={ws.switch}
+                  checked={film.backgroundMusic !== false}
+                  onChange={(e) => edit({ backgroundMusic: e.target.checked })}
+                />
+                {tw("backgroundMusic")}
               </label>
             </div>
           </div>

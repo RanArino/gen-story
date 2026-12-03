@@ -63,6 +63,7 @@ import { SqliteFilmRepository } from "./repository";
 
 type PreparedChapter = ReturnType<typeof directApprovedChapter> & {
   timingPlan: ResolvedRenderPlan;
+  backgroundMusic?: boolean;
   proposal: ResolvedRenderPlan["timing"]["proposal"];
 };
 type Prepared = {
@@ -420,18 +421,25 @@ export class FilmService {
         chapter.id,
         this.directionInputDigest(treatment, chapter.id, images),
       );
-      if (approved)
+      if (approved) {
+        const directed = directApprovedChapter(
+          input,
+          chapter,
+          c.plan,
+          approved.content!,
+          template,
+        );
+        const backgroundMusic = treatment.backgroundMusic !== false;
         compiled.push({
+          ...directed,
+          fingerprint: backgroundMusic
+            ? directed.fingerprint
+            : digestOf({ chapter: directed.fingerprint, backgroundMusic }),
           timingPlan: c.plan,
           proposal: c.proposal,
-          ...directApprovedChapter(
-            input,
-            chapter,
-            c.plan,
-            approved.content!,
-            template,
-          ),
+          backgroundMusic,
         });
+      }
       return {
         chapterId: chapter.id,
         proposal: c.proposal,
@@ -995,6 +1003,7 @@ export class FilmService {
       chapter.direction,
       chapter.timingPlan,
       score,
+      chapter.backgroundMusic,
     );
     const output = await renderFilmChapter(paths, plan, job.id);
     const data = readFileSync(output.file);

@@ -36,6 +36,7 @@ const draftSchema = z.object({
   title: z.string().trim().min(1).max(200),
   recipe: z.string().min(1),
   reducedMotion: z.boolean(),
+  backgroundMusic: z.boolean().optional(),
   outputAspect: z.enum(["16:9", "9:16", "1:1"]).optional(),
   sceneCaptions: z
     .record(

@@ -558,10 +558,11 @@ describe("Film artifact HTTP boundary", () => {
     expect(prepared.compiled[0]!.direction.scenes[0]!.bob).toBeGreaterThan(0);
   });
 
-  it("round-trips captions through HTTP and rejects stale, foreign and oversized edits", async () => {
+  it("round-trips Film settings through HTTP and rejects stale, foreign and oversized edits", async () => {
     const { base, repository } = await serverFixture();
     const draft = {
       ...treatment(),
+      backgroundMusic: false,
       sceneCaptions: {
         scene: { ja: "Before we leave", en: "A new day" },
       },
@@ -577,6 +578,7 @@ describe("Film artifact HTTP boundary", () => {
       await fetch(`${base}/api/projects/project/film`)
     ).json()) as { treatment: FilmTreatment };
     expect(detail.treatment.sceneCaptions).toEqual(draft.sceneCaptions);
+    expect(detail.treatment.backgroundMusic).toBe(false);
     expect((await repository.get("project"))?.sceneCaptions).toEqual(
       draft.sceneCaptions,
     );
@@ -799,12 +801,29 @@ it("generates missing cinematic Chapters in one complete-film job and reuses unc
   expect(
     (await repository.jobs("project")).filter((j) => j.chapterId !== null),
   ).toHaveLength(1);
+  const withoutMusic = await service.save(
+    { ...renamed, backgroundMusic: false },
+    renamed.revision,
+  );
+  const musicOff = await service.render("project", null, withoutMusic.revision);
+  expect(musicOff.id).not.toBe(next.id);
+  await vi.waitFor(async () =>
+    expect(
+      (await repository.jobs("project")).find((j) => j.id === musicOff.id)
+        ?.status,
+    ).toBe("succeeded"),
+  );
+  const effectsOnlyPlan = assemble.mock.lastCall![2][0]!.plan;
+  expect(effectsOnlyPlan.audio.bgm.gain).toBe(0);
+  expect(effectsOnlyPlan.audio.events).toEqual(
+    renderedPlan.audio.events.slice(1),
+  );
   const changed = await service.save(
     {
-      ...renamed,
+      ...withoutMusic,
       sceneCaptions: { scene: { ja: "Changed words", en: "" } },
     },
-    renamed.revision,
+    withoutMusic.revision,
   );
   capture.mockRejectedValueOnce(new Error("Capture failed"));
   const failed = await service.render("project", null, changed.revision);

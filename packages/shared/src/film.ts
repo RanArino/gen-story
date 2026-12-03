@@ -29,6 +29,7 @@ export interface FilmTreatment {
   title: string;
   recipe: FilmRecipe;
   reducedMotion: boolean;
+  backgroundMusic?: boolean;
   /** Absent means 16:9. */
   outputAspect?: FilmAspect;
   sceneCaptions?: Record<string, FilmSceneCaption>;
