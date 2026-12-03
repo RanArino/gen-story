@@ -35,14 +35,64 @@ function hsv(r: number, g: number, b: number) {
   return { h: (sector * 60 + 360) % 360, s: delta / max, v };
 }
 
-function weight(h: number, s: number, v: number, keyHueDeg: number): number {
+function hueDistance(h: number, keyHueDeg: number): number {
   const distance = Math.abs(h - keyHueDeg);
-  const d = Math.min(distance, 360 - distance);
-  return (
-    (1 - smooth((d - 25) / 20)) *
-    smooth((s - 0.2) / 0.25) *
-    smooth((v - 0.12) / 0.18)
-  );
+  return Math.min(distance, 360 - distance);
+}
+
+function chromaWeight(s: number, v: number, minSaturation: number): number {
+  return smooth((s - minSaturation) / 0.25) * smooth((v - 0.12) / 0.18);
+}
+
+function weight(
+  h: number,
+  s: number,
+  v: number,
+  keyHueDeg: number,
+  minSaturation = 0.2,
+): number {
+  const distance = hueDistance(h, keyHueDeg);
+  return (1 - smooth((distance - 25) / 20)) * chromaWeight(s, v, minSaturation);
+}
+
+const HUE_BIN_DEGREES = 10;
+const HUE_BIN_COUNT = 360 / HUE_BIN_DEGREES;
+const FALLBACK_MIN_SATURATION = 0.12;
+const MIN_ACCENT_COVERAGE = 0.002;
+
+function chooseAccentHue(data: Buffer, preferredHue: number): number | null {
+  const hues = Array<number>(HUE_BIN_COUNT).fill(0);
+  let visibleArea = 0;
+  let preferredArea = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const alpha = data[i + 3]! / 255;
+    if (alpha === 0) continue;
+    visibleArea += alpha;
+    const { h, s, v } = hsv(data[i]!, data[i + 1]!, data[i + 2]!);
+    // Include orange-red vermilion while keeping gold out of the red vote.
+    if (hueDistance(h, preferredHue) <= 30) {
+      preferredArea += alpha * chromaWeight(s, v, 0.2);
+    }
+    const bin = Math.round(h / HUE_BIN_DEGREES) % HUE_BIN_COUNT;
+    hues[bin]! += alpha * chromaWeight(s, v, FALLBACK_MIN_SATURATION);
+  }
+
+  const minimumArea = visibleArea * MIN_ACCENT_COVERAGE;
+  if (preferredArea > minimumArea) return preferredHue;
+
+  // Neighboring hue bins vote together so a wash can vary in color.
+  let bestHue: number | null = null;
+  let bestArea = minimumArea;
+  for (let bin = 0; bin < HUE_BIN_COUNT; bin += 1) {
+    const previous = (bin + HUE_BIN_COUNT - 1) % HUE_BIN_COUNT;
+    const next = (bin + 1) % HUE_BIN_COUNT;
+    const area = hues[bin]! + (hues[previous]! + hues[next]!) / 2;
+    if (area > bestArea) {
+      bestArea = area;
+      bestHue = bin * HUE_BIN_DEGREES;
+    }
+  }
+  return bestHue;
 }
 
 export function keyColorWeight(
@@ -73,9 +123,13 @@ export async function gradeKeyColor(
     .ensureAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true });
+  const accentHue = chooseAccentHue(data, grade.keyHueDeg);
+  const minSaturation =
+    accentHue === grade.keyHueDeg ? 0.2 : FALLBACK_MIN_SATURATION;
   for (let i = 0; i < data.length; i += 4) {
     const { h, s, v } = hsv(data[i]!, data[i + 1]!, data[i + 2]!);
-    const w = weight(h, s, v, grade.keyHueDeg);
+    const w =
+      accentHue === null ? 0 : weight(h, s, v, accentHue, minSaturation);
     const saturation = Math.min(
       1,
       s * (grade.retain + (1 - grade.retain) * w) * (1 + grade.keyBoost * w),
