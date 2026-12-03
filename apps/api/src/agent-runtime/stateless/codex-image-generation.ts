@@ -6,6 +6,7 @@ import {
   rm,
   writeFile,
 } from "node:fs/promises";
+import { homedir } from "node:os";
 import { join, relative, isAbsolute, sep } from "node:path";
 import sharp from "sharp";
 
@@ -104,44 +105,6 @@ export async function runCodexImageGeneration(
         );
       },
     );
-    let image: Record<string, unknown> | undefined;
-    let resolveTurn!: () => void;
-    let rejectTurn!: (error: Error) => void;
-    const completed = new Promise<void>((resolve, reject) => {
-      resolveTurn = resolve;
-      rejectTurn = reject;
-    });
-    // A failure can arrive before turn/start's response. Attach a rejection
-    // handler immediately, while retaining the rejection for the await below.
-    void completed.catch(() => {});
-    connection.on("exit", () =>
-      rejectTurn(new Error("Codex exited before image generation completed.")),
-    );
-    connection.on("processError", () =>
-      rejectTurn(new Error("Codex image process failed.")),
-    );
-    connection.on(
-      "notification",
-      (method: string, params: Record<string, unknown>) => {
-        if (method === "item/completed") {
-          const item = params.item as Record<string, unknown> | undefined;
-          if (item?.type === "imageGeneration") image = item;
-        }
-        if (method === "turn/completed") {
-          const turn = params.turn as {
-            status?: string;
-            error?: { message?: string };
-          };
-          if (turn.status === "completed") resolveTurn();
-          else
-            rejectTurn(
-              new Error(
-                `Codex image turn ${turn.status}: ${turn.error?.message ?? "generation failed"}`,
-              ),
-            );
-        }
-      },
-    );
     await connection.request(
       "initialize",
       {
@@ -168,29 +131,73 @@ export async function runCodexImageGeneration(
       },
       remaining(),
     );
-    await connection.request(
-      "turn/start",
-      {
-        threadId: thread.id,
-        input: [
-          {
-            type: "text",
-            text: [
-              "Use the built-in image generation tool to produce exactly one image. Do not use an API, shell, or create an SVG substitute.",
-              `Save the generated image inside ${scratch} if a local output path is needed.`,
-              `Requested image size: ${input.size ?? "1024x1024"}. Quality: ${input.quality ?? "auto"}.`,
-              input.prompt,
-            ].join("\n"),
-          },
-          ...images,
-        ],
+    let resolveImage!: (image: Record<string, unknown>) => void;
+    let rejectImage!: (error: Error) => void;
+    const completedImage = new Promise<Record<string, unknown>>(
+      (resolve, reject) => {
+        resolveImage = resolve;
+        rejectImage = reject;
       },
-      remaining(),
     );
-    await completed;
+    connection.on("exit", () =>
+      rejectImage(new Error("Codex exited before image generation completed.")),
+    );
+    connection.on("processError", () =>
+      rejectImage(new Error("Codex image process failed.")),
+    );
+    connection.on(
+      "notification",
+      (method: string, params?: Record<string, unknown>) => {
+        if (params?.threadId !== thread.id) return;
+        if (method === "item/completed") {
+          const item = params.item as Record<string, unknown> | undefined;
+          if (
+            item?.type === "imageGeneration" &&
+            item.status === "completed" &&
+            !item.failure
+          ) {
+            resolveImage(item);
+          }
+        }
+        if (method === "turn/completed") {
+          const turn = params.turn as {
+            status?: string;
+            error?: { message?: string };
+          };
+          rejectImage(
+            new Error(
+              turn.status === "completed"
+                ? "Codex returned no completed image."
+                : `Codex image turn ${turn.status}: ${turn.error?.message ?? "generation failed"}`,
+            ),
+          );
+        }
+      },
+    );
+    void connection
+      .request(
+        "turn/start",
+        {
+          threadId: thread.id,
+          input: [
+            {
+              type: "text",
+              text: [
+                "Use the built-in image generation tool to produce exactly one image. Do not use an API, shell, or create an SVG substitute.",
+                "The application receives the image from the tool. Stop after generation without moving, opening, or reporting the image.",
+                `Requested image size: ${input.size ?? "1024x1024"}. Quality: ${input.quality ?? "auto"}.`,
+                input.prompt,
+              ].join("\n"),
+            },
+            ...images,
+          ],
+        },
+        remaining(),
+      )
+      .catch(rejectImage);
+    // The model can continue its turn after producing the requested image.
+    const image = await completedImage;
     remaining();
-    if (!image || image.status !== "completed" || image.failure)
-      throw new Error("Codex returned no completed image.");
     let bytes: Uint8Array;
     if (typeof image.result === "string" && image.result.length > 0) {
       bytes = Buffer.from(image.result, "base64");
@@ -201,8 +208,30 @@ export async function runCodexImageGeneration(
         fromScratch === ".." ||
         fromScratch.startsWith(`..${sep}`) ||
         isAbsolute(fromScratch)
-      )
-        throw new Error("Codex image output escaped the scratch directory.");
+      ) {
+        const environment = input.environment ?? process.env;
+        const codexHome =
+          environment.CODEX_HOME?.trim() ||
+          join(environment.HOME ?? homedir(), ".codex");
+        // Codex writes native outputs to generated_images/<thread>/<item>.png.
+        // Only trust the exact artifact for this tool call, after resolving links.
+        if (
+          typeof image.id !== "string" ||
+          !/^[\w-]+$/.test(image.id) ||
+          !/^[\w-]+$/.test(thread.id) ||
+          path !==
+            join(
+              await realpath(codexHome),
+              "generated_images",
+              thread.id,
+              `${image.id}.png`,
+            )
+        ) {
+          throw new Error(
+            "Codex image output escaped the allowed directories.",
+          );
+        }
+      }
       bytes = await readFile(path);
     } else {
       throw new Error("Codex returned no readable image bytes.");
