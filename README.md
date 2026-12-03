@@ -53,7 +53,8 @@ Image generation defaults to **Automatic (Codex → Gemini API)** for new model 
 Install Codex CLI 0.164.0 or later and run `codex login` with your ChatGPT subscription
 on the machine running the local API. Codex's built-in image generation uses included
 Codex limits; it does not use `OPENAI_API_KEY`. Scene images, test samples, and character
-sheets try Codex once, with a 180-second deadline. On an error, that image uses
+sheets try Codex once, with a 180-second deadline. Gen Story accepts the image
+as soon as the Codex image tool completes. On an error, that image uses
 `gemini-3.1-flash-image` through the configured Gemini API or Vertex AI, with normal
 API billing. Each new image tries Codex again. Cancellation skips fallback.
 
