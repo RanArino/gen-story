@@ -64,6 +64,7 @@ require('node:readline').createInterface({input:process.stdin}).on('line', raw =
       environment: {
         ...process.env,
         PATH: `${bin}:${process.env.PATH}`,
+        CODEX_HOME: root,
         OPENAI_API_KEY: "not-forwarded",
         GEMINI_API_KEY: "not-forwarded",
       },
@@ -73,9 +74,17 @@ require('node:readline').createInterface({input:process.stdin}).on('line', raw =
 }
 
 const success = `
-write({method:'item/completed',params:{item:{type:'imageGeneration',status:'completed',result:png}}});
-write({method:'turn/completed',params:{turn:{id:'turn-1',status:'completed'}}});
+write({method:'item/completed',params:{threadId:'thread-1',item:{type:'imageGeneration',status:'completed',result:png}}});
+write({method:'turn/completed',params:{threadId:'thread-1',turn:{id:'turn-1',status:'completed'}}});
 write({id:line.id,result:{turn:{id:'turn-1'}}});
+`;
+
+const savedImage = `
+const dir = path.join(process.env.CODEX_HOME,'generated_images','thread-1');
+fs.mkdirSync(dir,{recursive:true});
+const savedPath = path.join(dir,'exec-1.png');
+fs.writeFileSync(savedPath,Buffer.from(png,'base64'));
+write({method:'item/completed',params:{threadId:'thread-1',item:{id:'exec-1',type:'imageGeneration',status:'completed',fileId:'attachment-id',savedPath}}});
 `;
 
 describe("runCodexImageGeneration", () => {
@@ -131,6 +140,36 @@ describe("runCodexImageGeneration", () => {
     );
   });
 
+  it("returns a completed native image even when the Codex turn keeps running", async () => {
+    const f = await fixture(
+      "write({id:line.id,result:{turn:{id:'turn-1'}}});" + savedImage,
+    );
+    const bytes = await runCodexImageGeneration({
+      ...f.input,
+      timeoutMs: 3000,
+    });
+    expect(await sharp(Buffer.from(bytes)).metadata()).toMatchObject({
+      format: "png",
+      width: 2,
+      height: 3,
+    });
+    expect(
+      await readdir(join(f.root, "data/agent-runtime-scratch/codex-images")),
+    ).toEqual([]);
+  });
+
+  it("rejects an artifact from a different Codex thread", async () => {
+    const f = await fixture(
+      savedImage.replace(
+        "'generated_images','thread-1'",
+        "'generated_images','other-thread'",
+      ),
+    );
+    await expect(runCodexImageGeneration(f.input)).rejects.toThrow(
+      "escaped the allowed directories",
+    );
+  });
+
   it.each([
     ["empty output", success.replace("result:png", "fileId:'attachment-only'")],
     [
@@ -146,10 +185,7 @@ describe("runCodexImageGeneration", () => {
     ],
     [
       "failed turn",
-      success.replace(
-        "id:'turn-1',status:'completed'",
-        "id:'turn-1',status:'failed',error:{message:'quota exceeded'}",
-      ),
+      `write({method:'turn/completed',params:{threadId:'thread-1',turn:{id:'turn-1',status:'failed',error:{message:'quota exceeded'}}}});`,
     ],
     ["process exit", "process.exit(1);"],
     ["outside output", success.replace("result:png", "savedPath:__filename")],
@@ -184,8 +220,11 @@ describe("runCodexImageGeneration", () => {
   it("kills a hanging process at the overall deadline and removes scratch files", async () => {
     const f = await fixture("write({id:line.id,result:{turn:{id:'turn-1'}}});");
     await expect(
-      runCodexImageGeneration({ ...f.input, timeoutMs: 900 }),
-    ).rejects.toThrow("timed out");
+      runCodexImageGeneration({ ...f.input, timeoutMs: 3000 }),
+    ).rejects.toThrow("Codex image generation timed out.");
+    expect(await readFile(join(f.root, "requests.jsonl"), "utf8")).toContain(
+      '"method":"turn/start"',
+    );
     expect(
       await readdir(join(f.root, "data/agent-runtime-scratch/codex-images")),
     ).toEqual([]);
