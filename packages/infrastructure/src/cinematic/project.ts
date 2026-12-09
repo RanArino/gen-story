@@ -56,6 +56,9 @@ export function chapterCopy(
   scenes: { id: string; t0: number; t1: number }[],
 ): Pick<CinematicDirection, "captions" | "titleCard"> {
   const sources = new Map(input.scenes.map((scene) => [scene.id, scene]));
+  const first = scenes[0]!;
+  const overlayEnd = Math.min(first.t1, 3);
+  const overlayFade = Math.min(overlayEnd / 4, 0.35);
   return {
     captions: scenes.flatMap((scene) => {
       const source = sources.get(scene.id)!;
@@ -73,12 +76,20 @@ export function chapterCopy(
     }),
     titleCard: {
       display: chapter.title,
-      show: {
-        in: 0.15,
-        fadeIn: 0.6,
-        out: Math.max(0.8, scenes[0]!.t0 - 0.4),
-        fadeOut: 0.5,
-      },
+      show:
+        first.t0 === 0
+          ? {
+              in: 0,
+              fadeIn: overlayFade,
+              out: overlayEnd - overlayFade,
+              fadeOut: overlayFade,
+            }
+          : {
+              in: 0.15,
+              fadeIn: 0.6,
+              out: Math.max(0.8, first.t0 - 0.4),
+              fadeOut: 0.5,
+            },
     },
   };
 }
@@ -286,18 +297,20 @@ export function compileProjectChapter(
   direction: CinematicDirection,
   timingPlan: ResolvedRenderPlan,
   score: PreparedScore,
+  backgroundMusic = true,
 ) {
   const plan = compileCinematicFilm(paths, direction, score);
-  plan.audio.events.unshift({
-    asset: score.music.path,
-    sha256: score.music.sha256,
-    startMs: 0,
-    durationMs: Math.round(direction.duration * 1000),
-    gain: 1,
-    loop: false,
-    fadeInMs: 0,
-    fadeOutMs: 0,
-  });
+  if (backgroundMusic)
+    plan.audio.events.unshift({
+      asset: score.music.path,
+      sha256: score.music.sha256,
+      startMs: 0,
+      durationMs: Math.round(direction.duration * 1000),
+      gain: 1,
+      loop: false,
+      fadeInMs: 0,
+      fadeOutMs: 0,
+    });
   plan.audio.bgm = {
     ...timingPlan.audio.bgm,
     gain: 0,

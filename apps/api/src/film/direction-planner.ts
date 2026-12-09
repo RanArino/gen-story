@@ -140,7 +140,7 @@ export function buildFilmDirectionPrompt(
         `Chapter ${c + 1}: chapterId "${chapter.chapterId}", current title "${chapter.title}"`,
         chapter.locks.chapterName
           ? `  LOCKED chapterName (return exactly): "${chapter.locks.chapterName}"`
-          : "  The title is a placeholder; propose a chapterName.",
+          : "  Propose a chapterName based on the photos and story. The current title is context.",
         scenes,
       ].join("\n");
     })

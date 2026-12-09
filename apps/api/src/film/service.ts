@@ -63,6 +63,7 @@ import { SqliteFilmRepository } from "./repository";
 
 type PreparedChapter = ReturnType<typeof directApprovedChapter> & {
   timingPlan: ResolvedRenderPlan;
+  backgroundMusic?: boolean;
   proposal: ResolvedRenderPlan["timing"]["proposal"];
 };
 type Prepared = {
@@ -420,18 +421,25 @@ export class FilmService {
         chapter.id,
         this.directionInputDigest(treatment, chapter.id, images),
       );
-      if (approved)
+      if (approved) {
+        const directed = directApprovedChapter(
+          input,
+          chapter,
+          c.plan,
+          approved.content!,
+          template,
+        );
+        const backgroundMusic = treatment.backgroundMusic !== false;
         compiled.push({
+          ...directed,
+          fingerprint: backgroundMusic
+            ? directed.fingerprint
+            : digestOf({ chapter: directed.fingerprint, backgroundMusic }),
           timingPlan: c.plan,
           proposal: c.proposal,
-          ...directApprovedChapter(
-            input,
-            chapter,
-            c.plan,
-            approved.content!,
-            template,
-          ),
+          backgroundMusic,
         });
+      }
       return {
         chapterId: chapter.id,
         proposal: c.proposal,
@@ -562,7 +570,12 @@ export class FilmService {
       model: null,
       error: null,
       content: null,
-      base: directionBase(treatment, c.id),
+      base: {
+        ...directionBase(treatment, c.id),
+        chapterName:
+          (base?.status === "proposed" ? base.base?.chapterName : undefined) ??
+          c.title,
+      },
       createdAt: now,
       updatedAt: now,
     }));
@@ -611,7 +624,14 @@ export class FilmService {
       chapters: targets.map((c) => ({
         chapterId: c.id,
         title: c.title,
-        locks: directionLocks(treatment, c.id, existing),
+        locks: {
+          ...directionLocks(treatment, c.id, existing),
+          chapterName: options.sceneId
+            ? base?.status === "proposed"
+              ? (retained?.chapterName ?? c.title)
+              : c.title
+            : null,
+        },
         scenes: c.scenes.map(({ sceneId }) => {
           const image = images.find((i) => i.sceneId === sceneId)!;
           return {
@@ -983,6 +1003,7 @@ export class FilmService {
       chapter.direction,
       chapter.timingPlan,
       score,
+      chapter.backgroundMusic,
     );
     const output = await renderFilmChapter(paths, plan, job.id);
     const data = readFileSync(output.file);

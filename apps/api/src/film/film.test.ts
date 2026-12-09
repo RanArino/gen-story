@@ -20,6 +20,7 @@ import {
   type FilmDirectionPlannerPort,
   type FilmDirectionPlanRequest,
 } from "@gen-story/application";
+import type { FilmDetailDto } from "@gen-story/shared";
 import * as filmRuntime from "@gen-story/infrastructure/film";
 import { digestBytes, digestOf } from "@gen-story/infrastructure/film";
 import { createInMemoryApplicationDependencies } from "../test-support/in-memory-application";
@@ -254,7 +255,6 @@ describe("Film persistence and image selection", () => {
       ja: "Our departure",
       en: "A new day",
     });
-    expect(saved.chapters[0]!.title).toBe("Opening");
     const original = await service.prepare({
       ...saved,
       sceneCaptions: { scene: { ja: "Other", en: "" } },
@@ -448,6 +448,77 @@ describe("Film artifact HTTP boundary", () => {
     const address = server.address() as { port: number };
     return { ...f, base: `http://127.0.0.1:${address.port}` };
   }
+  it("saves a 20-second Chapter and gives its ten photos two seconds each", async () => {
+    const { base, service, scene, deps } = await serverFixture();
+    const img = await sharp({
+      create: { width: 64, height: 96, channels: 3, background: "#adc5bb" },
+    })
+      .png()
+      .toBuffer();
+    for (const key of ["generated", "original"])
+      await deps.objectStorage.putObject({
+        key: `data/uploads/${key}.png`,
+        body: img,
+        contentType: "image/png",
+      });
+    const additionalScenes = Array.from({ length: 9 }, (_, i) => ({
+      ...scene,
+      id: `scene-${i + 1}`,
+      orderIndex: i + 1,
+      adoptedGeneratedImageId: null,
+    }));
+    for (const extra of additionalScenes) await deps.scenes.save(extra);
+    const draft = treatment();
+    const chapter = draft.chapters[0]!;
+    chapter.scenes = [scene, ...additionalScenes].map(({ id }) => ({
+      sceneId: id,
+    }));
+    chapter.scenes[0]!.durationMs = 7000;
+    const url = `${base}/api/projects/project/film`;
+    const put = (durationMs: number | undefined, expectedRevision: number) =>
+      fetch(url, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...draft,
+          chapters: [{ ...chapter, durationMs }],
+          expectedRevision,
+        }),
+      });
+    expect((await put(9999, 0)).status).toBe(422);
+    expect((await put(20000, 0)).status).toBe(200);
+    const { treatment: saved, preflight } = (await (
+      await fetch(url)
+    ).json()) as FilmDetailDto;
+    expect(saved.chapters[0]!.durationMs).toBe(20000);
+    expect(preflight[0]!.runtimeMs).toBe(20000);
+    expect(preflight[0]!.durations.map((s) => s.durationMs)).toEqual(
+      Array(10).fill(2000),
+    );
+    const approved = await approveAll(service);
+    const prepared = await service.prepare(approved);
+    expect(
+      prepared.compiled[0]!.direction.scenes.map(({ t0, t1 }) => [t0, t1]),
+    ).toEqual(Array.from({ length: 10 }, (_, i) => [i * 2, i * 2 + 2]));
+    expect(prepared.compiled[0]!.direction.titleCard).toMatchObject({
+      display: approved.chapters[0]!.title,
+      show: { in: 0, fadeIn: 0.35, out: 1.65, fadeOut: 0.35 },
+    });
+    const changed = await put(20001, approved.revision);
+    expect(changed.status).toBe(200);
+    const uneven = (await changed.json()) as FilmDetailDto;
+    expect(uneven.preflight[0]!.runtimeMs).toBe(20001);
+    expect(
+      uneven.preflight[0]!.durations.map((s) => s.durationMs).sort(
+        (a, b) => a - b,
+      ),
+    ).toEqual([...Array(9).fill(2000), 2001]);
+    const cleared = await put(undefined, uneven.treatment.revision);
+    expect(cleared.status).toBe(200);
+    const automatic = (await cleared.json()) as FilmDetailDto;
+    expect(automatic.preflight[0]!.durations[0]!.durationMs).toBe(7000);
+  });
+
   it("hides Pulse Cut from offered choices and preserves saved Pulse Cut exports", async () => {
     const { base, repository, service, deps } = await serverFixture();
     const url = `${base}/api/projects/project/film`;
@@ -487,10 +558,11 @@ describe("Film artifact HTTP boundary", () => {
     expect(prepared.compiled[0]!.direction.scenes[0]!.bob).toBeGreaterThan(0);
   });
 
-  it("round-trips captions through HTTP and rejects stale, foreign and oversized edits", async () => {
+  it("round-trips Film settings through HTTP and rejects stale, foreign and oversized edits", async () => {
     const { base, repository } = await serverFixture();
     const draft = {
       ...treatment(),
+      backgroundMusic: false,
       sceneCaptions: {
         scene: { ja: "Before we leave", en: "A new day" },
       },
@@ -506,6 +578,7 @@ describe("Film artifact HTTP boundary", () => {
       await fetch(`${base}/api/projects/project/film`)
     ).json()) as { treatment: FilmTreatment };
     expect(detail.treatment.sceneCaptions).toEqual(draft.sceneCaptions);
+    expect(detail.treatment.backgroundMusic).toBe(false);
     expect((await repository.get("project"))?.sceneCaptions).toEqual(
       draft.sceneCaptions,
     );
@@ -728,12 +801,29 @@ it("generates missing cinematic Chapters in one complete-film job and reuses unc
   expect(
     (await repository.jobs("project")).filter((j) => j.chapterId !== null),
   ).toHaveLength(1);
+  const withoutMusic = await service.save(
+    { ...renamed, backgroundMusic: false },
+    renamed.revision,
+  );
+  const musicOff = await service.render("project", null, withoutMusic.revision);
+  expect(musicOff.id).not.toBe(next.id);
+  await vi.waitFor(async () =>
+    expect(
+      (await repository.jobs("project")).find((j) => j.id === musicOff.id)
+        ?.status,
+    ).toBe("succeeded"),
+  );
+  const effectsOnlyPlan = assemble.mock.lastCall![2][0]!.plan;
+  expect(effectsOnlyPlan.audio.bgm.gain).toBe(0);
+  expect(effectsOnlyPlan.audio.events).toEqual(
+    renderedPlan.audio.events.slice(1),
+  );
   const changed = await service.save(
     {
-      ...renamed,
+      ...withoutMusic,
       sceneCaptions: { scene: { ja: "Changed words", en: "" } },
     },
-    renamed.revision,
+    withoutMusic.revision,
   );
   capture.mockRejectedValueOnce(new Error("Capture failed"));
   const failed = await service.render("project", null, changed.revision);
@@ -780,6 +870,58 @@ describe("AI film direction", () => {
     );
     return service.direction.repository.list("project");
   };
+
+  it("proposes a new title for a named Chapter and keeps it pending until approval", async () => {
+    const { service, planner } = await ready();
+    const film = await service.get("project");
+    const chapter = film.chapters[0]!;
+    chapter.title = "My Chapter";
+    await service.save(film, film.revision);
+    const [request] = await service.requestDirection("project", {
+      scope: "film",
+      regenerate: false,
+    });
+    const [proposal] = await settledList(service);
+    expect(
+      planner.plan.mock.calls[0]![0].chapters[0]!.locks.chapterName,
+    ).toBeNull();
+    expect(proposal?.content?.chapterName).toBe("AI chapter name");
+    expect((await service.get("project")).chapters[0]!.title).toBe(
+      "My Chapter",
+    );
+
+    const edited = await service.get("project");
+    edited.chapters[0]!.title = "New manual title";
+    const saved = await service.save(edited, edited.revision);
+    await service.requestDirection("project", {
+      scope: "chapter",
+      chapterId: chapter.id,
+      sceneId: chapter.scenes[0]!.sceneId,
+      regenerate: true,
+    });
+    const [revised] = await settledList(service);
+    expect(planner.plan.mock.calls[1]![0].chapters[0]!.locks.chapterName).toBe(
+      "AI chapter name",
+    );
+    expect(revised!.id).not.toBe(request!.id);
+    await expect(
+      service.approveDirection("project", revised!.id, saved.revision),
+    ).rejects.toMatchObject({
+      conflicts: [
+        {
+          field: "chapterName",
+          mine: "New manual title",
+          draft: "AI chapter name",
+        },
+      ],
+    });
+    await service.approveDirection("project", revised!.id, saved.revision, {
+      chapterName: "draft",
+    });
+    expect((await service.get("project")).chapters[0]!.title).toBe(
+      "AI chapter name",
+    );
+  });
 
   it("clamps planned direction and rejects a manual move outside the current template", async () => {
     const { service } = await ready();
