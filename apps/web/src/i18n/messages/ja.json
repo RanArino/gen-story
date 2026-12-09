@@ -248,7 +248,7 @@
       "characterPolicy": "キャラクター"
     },
     "style": {
-      "goshuinchoColorRetain": "朱色以外の色の残し方",
+      "goshuinchoColorRetain": "差し色以外の色の残し方",
       "goshuinchoColorDefault": "{percent}%（既定）",
       "goshuinchoColorOption": "{percent}%",
       "aiRecommend": "AIにおまかせ",

@@ -24,6 +24,27 @@ function png() {
     .toBuffer();
 }
 
+async function gradeSwatches(swatches: { color: number[]; count: number }[]) {
+  const pixels = Buffer.from(
+    swatches.flatMap(({ color, count }) =>
+      Array.from({ length: count }, () => color).flat(),
+    ),
+  );
+  const image = await sharp(pixels, {
+    raw: { width: pixels.length / 4, height: 1, channels: 4 },
+  })
+    .png()
+    .toBuffer();
+  const result = await gradeKeyColor(image, "image/png", grade);
+  const data = await sharp(result).raw().toBuffer();
+  let offset = 0;
+  return swatches.map(({ count }) => {
+    const color = data.subarray(offset, offset + 4);
+    offset += count * 4;
+    return color;
+  });
+}
+
 describe("Goshuincho color grade", () => {
   it.each([
     [0xe0202a, 1, 1],
@@ -58,6 +79,62 @@ describe("Goshuincho color grade", () => {
     );
     expect(data[7]).toBe(88);
     expect([...data.subarray(8)]).toEqual(pixels.slice(8));
+  });
+
+  it("prioritizes a small vermilion detail over a much larger blue sky", async () => {
+    const blue = [76, 150, 207, 255];
+    const vermilion = [235, 97, 1, 255];
+    const [sky, accent] = await gradeSwatches([
+      { color: blue, count: 990 },
+      { color: vermilion, count: 10 },
+    ]);
+    expect(saturation(sky!)).toBeCloseTo(saturation(blue) * grade.retain, 2);
+    expect(saturation(accent!)).toBeGreaterThanOrEqual(saturation(vermilion));
+  });
+
+  it.each([
+    {
+      name: "sky blue",
+      accent: [95, 159, 210, 255],
+      secondary: [46, 119, 62, 255],
+    },
+    {
+      name: "forest green",
+      accent: [55, 129, 66, 255],
+      secondary: [78, 149, 208, 255],
+    },
+    {
+      name: "golden light",
+      accent: [229, 186, 75, 255],
+      secondary: [78, 149, 208, 255],
+    },
+  ])("retains $name when red is absent", async ({ accent, secondary }) => {
+    const paper = [243, 233, 220, 255];
+    const [washi, chosen, other] = await gradeSwatches([
+      { color: paper, count: 500 },
+      { color: accent, count: 400 },
+      { color: secondary, count: 99 },
+      { color: [224, 32, 42, 255], count: 1 },
+      { color: [224, 32, 42, 0], count: 100 },
+    ]);
+    expect(saturation(washi!)).toBeCloseTo(saturation(paper) * grade.retain, 2);
+    expect(saturation(chosen!)).toBeGreaterThanOrEqual(saturation(accent));
+    expect(saturation(other!)).toBeCloseTo(
+      saturation(secondary) * grade.retain,
+      2,
+    );
+  });
+
+  it("applies background retention when only weak paper tint and gray are visible", async () => {
+    const paper = [242, 231, 218, 255];
+    const gray = [145, 145, 145, 255];
+    const [washi, ink] = await gradeSwatches([
+      { color: paper, count: 2 },
+      { color: gray, count: 1 },
+      { color: [224, 32, 42, 0], count: 1 },
+    ]);
+    expect(saturation(washi!)).toBeCloseTo(saturation(paper) * grade.retain, 2);
+    expect([...ink!]).toEqual(gray);
   });
 });
 

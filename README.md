@@ -71,10 +71,13 @@ selector to explicitly choose an API model. Run the seed command below to add
 Goshuincho Vermilion or refresh these system presets in place.
 
 Every Goshuincho image, from any model, is color-graded after generation.
-Only the graded image is kept. In the Storyboard's style settings, choose
-how much color remains outside crimson and vermilion (20%, 40%, or 60%).
-The default is 20%. The choice applies to future renders. To update an
-existing local install, run the database migration before seeding.
+The grade prioritizes visible crimson or vermilion and otherwise preserves one
+prominent hue from the rendered scene, such as sky blue, forest green, or
+golden light. A scene prompt can request a small red detail where it fits.
+In the Storyboard's style settings, choose how much color remains outside
+the accent (20% by default, with 40% and 60% available). The setting applies
+to future renders. Refresh the built-in prompt on an existing install with
+`pnpm --filter @gen-story/api db:seed` after running pending migrations.
 
 The app works without a Gemini key for photo analysis and story setup using
 deterministic local fallbacks. Explicit API image choices without their provider's
