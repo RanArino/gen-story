@@ -80,6 +80,11 @@ The app works without a Gemini key for photo analysis and story setup using
 deterministic local fallbacks. Explicit API image choices without their provider's
 credentials generate placeholder images. Style-preview scripts retain their API path.
 
+In **Generate**, use **Regenerate edited scenes** to queue scenes whose current
+prompt differs from the prompt saved with their last successful image. Changes
+to shared instructions count too. The action uses the selected model and skips
+active jobs and scenes without a comparable prompt in their generation history.
+
 ## Google Cloud project
 
 All Google Cloud usage for this repository targets

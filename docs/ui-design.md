@@ -142,7 +142,7 @@ this section.
    browser, for example from photo upload to a reviewed image or a rendered
    film, not just the changed widget.
 3. Check the layout at desktop width and at the breakpoints the screen uses
-   (the chat column collapses at 1100px; the Film shell switches to a single
+   (the chat column collapses at 1100px; Film and Generate use a single
    column with horizontal stage tabs at 760px). Also check keyboard-only
    operation with visible focus, dialog Escape and focus return, and text
    contrast against the colors above.

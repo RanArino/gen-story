@@ -21,8 +21,10 @@ export function AppShell({ children, projectId }: Props) {
     return pathname === href || pathname.startsWith(href + "/");
   }
 
-  const isFilmPage =
-    projectId != null && isActive(`/projects/${projectId}/film`);
+  const useCompactShell =
+    projectId != null &&
+    (isActive(`/projects/${projectId}/film`) ||
+      isActive(`/projects/${projectId}/generate`));
   const isStoryboardPage =
     projectId != null && isActive(`/projects/${projectId}/storyboard`);
   const [chatOpen, setChatOpen] = useState(isStoryboardPage);
@@ -38,7 +40,7 @@ export function AppShell({ children, projectId }: Props) {
 
   return (
     <div
-      className={`${styles.shell} ${isFilmPage ? styles.filmShell : ""} ${showChatDrawer ? styles.shellWithChat : ""}`}
+      className={`${styles.shell} ${useCompactShell ? styles.compactShell : ""} ${showChatDrawer ? styles.shellWithChat : ""}`}
     >
       <nav className={styles.sidebar}>
         <div>

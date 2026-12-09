@@ -10,7 +10,9 @@ import {
   listGenerationRequests,
   listScenes,
   listStoryboards,
+  previewScenePrompt,
   retryGenerationRequest,
+  type ComposedPromptPreview,
 } from "../../lib/api-client";
 import { AppShell } from "../AppShell";
 import { ImageModelSelect, useImageModel } from "../common/ImageModelSelect";
@@ -28,6 +30,7 @@ type GenStatus =
 type SceneProgress = {
   scene: SceneDto;
   latestRequest: GenerationRequestDto | null;
+  lastSuccessfulRequest: GenerationRequestDto | null;
   status: GenStatus;
 };
 
@@ -53,10 +56,27 @@ function isTerminal(status: GenStatus) {
   return status === "succeeded" || status === "failed" || status === "canceled";
 }
 
+function hasChangedPrompt(
+  request: GenerationRequestDto | null,
+  current: ComposedPromptPreview | undefined,
+) {
+  const saved = request?.inputJson;
+  return (
+    current != null &&
+    typeof saved?.prompt === "string" &&
+    (saved.prompt !== current.prompt ||
+      (typeof saved.negativePrompt === "string" &&
+        saved.negativePrompt !== current.negativePrompt))
+  );
+}
+
 export function GeneratePage({ projectId }: { projectId: string }) {
   const t = useTranslations("generate");
   const tCommon = useTranslations("common");
   const [progress, setProgress] = useState<SceneProgress[]>([]);
+  const [currentPrompts, setCurrentPrompts] = useState(
+    new Map<string, ComposedPromptPreview>(),
+  );
   const [stylePresetId, setStylePresetId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [launching, setLaunching] = useState(false);
@@ -77,7 +97,21 @@ export function GeneratePage({ projectId }: { projectId: string }) {
         scenes.map(async (scene) => {
           const requests = await listGenerationRequests(scene.id);
           const req = latestRequest(requests);
-          return { scene, latestRequest: req, status: getStatus(req) };
+          const lastSuccessfulRequest =
+            requests.reduce<GenerationRequestDto | null>((last, request) => {
+              if (request.status !== "succeeded") return last;
+              return last == null ||
+                (request.completedAt ?? request.createdAt) >
+                  (last.completedAt ?? last.createdAt)
+                ? request
+                : last;
+            }, null);
+          return {
+            scene,
+            latestRequest: req,
+            lastSuccessfulRequest,
+            status: getStatus(req),
+          };
         }),
       );
       setProgress(updated);
@@ -90,6 +124,20 @@ export function GeneratePage({ projectId }: { projectId: string }) {
     [stopPolling],
   );
 
+  const refreshAndPoll = useCallback(
+    async (scenes: SceneDto[]) => {
+      stopPolling();
+      const updated = await pollAll(scenes);
+      if (updated.some((p) => isActive(p.status))) {
+        pollIntervalRef.current = setInterval(() => {
+          pollAll(scenes).catch(() => stopPolling());
+        }, 2000);
+      }
+      return updated;
+    },
+    [pollAll, stopPolling],
+  );
+
   const loadAndPoll = useCallback(async () => {
     const storyboards = await listStoryboards(projectId);
     if (storyboards.length === 0) return;
@@ -98,14 +146,19 @@ export function GeneratePage({ projectId }: { projectId: string }) {
     const scenes = await listScenes(sb.id);
     if (scenes.length === 0) return;
 
-    const initial = await pollAll(scenes);
-    const hasActive = initial.some((p) => isActive(p.status));
-    if (hasActive) {
-      pollIntervalRef.current = setInterval(() => {
-        pollAll(scenes).catch(() => stopPolling());
-      }, 2000);
-    }
-  }, [projectId, pollAll, stopPolling]);
+    const initial = await refreshAndPoll(scenes);
+    const prompts = await Promise.all(
+      initial
+        .filter(
+          (p) => typeof p.lastSuccessfulRequest?.inputJson?.prompt === "string",
+        )
+        .map(
+          async ({ scene }) =>
+            [scene.id, await previewScenePrompt(scene.id)] as const,
+        ),
+    );
+    setCurrentPrompts(new Map(prompts));
+  }, [projectId, refreshAndPoll]);
 
   useEffect(() => {
     loadAndPoll()
@@ -114,30 +167,23 @@ export function GeneratePage({ projectId }: { projectId: string }) {
     return stopPolling;
   }, [loadAndPoll, stopPolling]);
 
-  async function startGeneration(statuses: GenStatus[]) {
+  async function startGeneration(scenesToQueue: SceneProgress[]) {
     setLaunching(true);
     setError(null);
     try {
-      const scenes = progress.map((p) => p.scene);
-      const scenesToQueue = progress.filter((p) => statuses.includes(p.status));
-
       for (const { scene } of scenesToQueue) {
-        await createGenerationRequest(scene.id, {
-          sceneId: scene.id,
-          storyboardId: scene.storyboardId,
-          projectId: scene.projectId,
-          model: imageModel,
-        });
+        try {
+          await createGenerationRequest(scene.id, {
+            sceneId: scene.id,
+            storyboardId: scene.storyboardId,
+            projectId: scene.projectId,
+            model: imageModel,
+          });
+        } catch (e: unknown) {
+          setError(e instanceof Error ? e.message : t("errors.start"));
+        }
       }
-
-      stopPolling();
-      const updated = await pollAll(scenes);
-      const hasActive = updated.some((p) => isActive(p.status));
-      if (hasActive) {
-        pollIntervalRef.current = setInterval(() => {
-          pollAll(scenes).catch(() => stopPolling());
-        }, 2000);
-      }
+      await refreshAndPoll(progress.map((p) => p.scene));
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : t("errors.start"));
     } finally {
@@ -191,6 +237,12 @@ export function GeneratePage({ projectId }: { projectId: string }) {
   const anyActive = progress.some((p) => isActive(p.status));
   const unstarted = progress.filter((p) => p.status === "none").length;
   const noneStarted = progress.every((p) => p.status === "none");
+  const editedScenes = progress.filter(
+    (p) =>
+      !isActive(p.status) &&
+      hasChangedPrompt(p.lastSuccessfulRequest, currentPrompts.get(p.scene.id)),
+  );
+  const editedSceneIds = new Set(editedScenes.map((p) => p.scene.id));
 
   if (loading) {
     return (
@@ -267,7 +319,9 @@ export function GeneratePage({ projectId }: { projectId: string }) {
         {unstarted > 0 && (
           <button
             className="btn btn-primary"
-            onClick={() => startGeneration(["none"])}
+            onClick={() =>
+              startGeneration(progress.filter((p) => p.status === "none"))
+            }
             disabled={launching}
           >
             {launching
@@ -280,10 +334,27 @@ export function GeneratePage({ projectId }: { projectId: string }) {
         {failed > 0 && (
           <button
             className="btn btn-secondary"
-            onClick={() => startGeneration(["failed", "canceled"])}
+            onClick={() =>
+              startGeneration(
+                progress.filter(
+                  (p) => p.status === "failed" || p.status === "canceled",
+                ),
+              )
+            }
             disabled={launching}
           >
             {launching ? t("actions.starting") : t("actions.retryFailed")}
+          </button>
+        )}
+        {editedScenes.length > 0 && (
+          <button
+            className="btn btn-primary"
+            onClick={() => startGeneration(editedScenes)}
+            disabled={launching}
+          >
+            {launching
+              ? t("actions.starting")
+              : t("actions.regenerateEdited", { count: editedScenes.length })}
           </button>
         )}
         {allDone && succeeded > 0 && (
@@ -302,6 +373,11 @@ export function GeneratePage({ projectId }: { projectId: string }) {
           <div key={p.scene.id} className={`card ${styles.sceneRow}`}>
             <div className={styles.sceneInfo}>
               <span className={styles.sceneName}>{p.scene.title}</span>
+              {editedSceneIds.has(p.scene.id) && (
+                <span className={styles.promptChanged}>
+                  {t("row.promptChanged")}
+                </span>
+              )}
               {p.latestRequest?.errorMessage && (
                 <span className={styles.errorReason}>
                   {p.latestRequest.errorMessage}
@@ -315,6 +391,7 @@ export function GeneratePage({ projectId }: { projectId: string }) {
                   className="btn btn-secondary"
                   style={{ fontSize: 12, padding: "4px 10px" }}
                   onClick={() => retryScene(p)}
+                  disabled={launching}
                 >
                   {t("row.retry")}
                 </button>
