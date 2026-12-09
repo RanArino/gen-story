@@ -140,7 +140,7 @@ export const ComplementSceneBridgeSchema = z.object({
 
 export const CreateGenerationRequestSchema = z.object({
   generationRequestId: z.string().optional(),
-  inputJson: z.record(z.unknown()).default({}),
+  inputJson: z.record(z.string(), z.unknown()).default({}),
 });
 
 export const CreateCustomStyleSchema = z.object({

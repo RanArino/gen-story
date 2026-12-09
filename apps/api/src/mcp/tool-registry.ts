@@ -166,7 +166,7 @@ const ProposeInputSchema = ProposeInputBaseSchema.superRefine(
       values.forEach((value, valueIndex) => {
         if (!valid(item.target.field, value)) {
           context.addIssue({
-            code: z.ZodIssueCode.custom,
+            code: "custom",
             path: ["items", itemIndex, valueIndex === 0 ? "after" : "choice"],
             message:
               item.target.field === "tone"
