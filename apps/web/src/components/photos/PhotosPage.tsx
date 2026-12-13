@@ -163,8 +163,7 @@ export function PhotosPage({ projectId }: { projectId: string }) {
   }
 
   const allSelected =
-    activePhotos.length > 0 &&
-    activePhotos.every((p) => selectedIds.has(p.id));
+    activePhotos.length > 0 && activePhotos.every((p) => selectedIds.has(p.id));
   const someSelected = selectedIds.size > 0;
 
   function toggleSelectAll() {
@@ -267,8 +266,7 @@ export function PhotosPage({ projectId }: { projectId: string }) {
                 type="checkbox"
                 checked={allSelected}
                 ref={(el) => {
-                  if (el)
-                    el.indeterminate = someSelected && !allSelected;
+                  if (el) el.indeterminate = someSelected && !allSelected;
                 }}
                 onChange={toggleSelectAll}
                 className={styles.selectAllCheckbox}
@@ -341,11 +339,12 @@ export function PhotosPage({ projectId }: { projectId: string }) {
               className={styles.photoGrid}
               style={
                 {
-                  "--grid-min": viewSize === "small"
-                    ? "120px"
-                    : viewSize === "large"
-                      ? "300px"
-                      : "200px",
+                  "--grid-min":
+                    viewSize === "small"
+                      ? "120px"
+                      : viewSize === "large"
+                        ? "300px"
+                        : "200px",
                 } as React.CSSProperties
               }
             >
