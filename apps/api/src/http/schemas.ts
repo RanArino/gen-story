@@ -13,9 +13,20 @@ export const UploadPhotoAssetSchema = z.object({
   usage: z.enum(["candidate", "excluded", "reference"]).optional(),
 });
 
-export const PatchPhotoAssetSchema = z.object({
-  usage: z.enum(["candidate", "excluded", "reference"]),
-});
+export const PatchPhotoAssetSchema = z
+  .object({
+    usage: z.enum(["candidate", "excluded", "reference"]).optional(),
+    // The creator's own words for this photo; null or blank clears it.
+    notes: z.string().max(120).nullable().optional(),
+    noteUse: z.enum(["private", "caption"]).optional(),
+  })
+  .refine(
+    (value) =>
+      value.usage !== undefined ||
+      value.notes !== undefined ||
+      value.noteUse !== undefined,
+    { message: "Send usage, notes or noteUse." },
+  );
 
 export const UpsertStoryboardSchema = z.object({
   projectId: z.string().min(1),

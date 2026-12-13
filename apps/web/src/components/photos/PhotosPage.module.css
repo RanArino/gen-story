@@ -395,3 +395,9 @@
   padding-top: 20px;
   border-top: 1px solid #e5e9f0;
 }
+
+.memory { margin: 8px; cursor: auto; }
+.memory summary { cursor: pointer; font-weight: 600; }
+.memory fieldset { display: grid; gap: 8px; margin: 8px 0 0; padding: 0; border: 0; min-width: 0; }
+.memory input:not([type]) { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 6px; }
+.memory small { color: #475569; }

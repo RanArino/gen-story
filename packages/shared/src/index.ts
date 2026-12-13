@@ -127,6 +127,7 @@ export type PhotoAssetDto = {
   checksum: string;
   sourceKind: string;
   notes: string | null;
+  noteUse: "private" | "caption";
   position: number;
   deletedAt: string | null;
   createdAt: string;

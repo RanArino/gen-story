@@ -102,6 +102,7 @@ export function buildPhotoAnalysisPrompt(
   return [
     "Analyze these curated project photos for an anniversary-style storyboard.",
     languageDirective(input.language),
+    "Describe visible people without assigning names or relationships unless the creator supplied them.",
     "Return only JSON matching the provided schema.",
     "Use the given photoAssetId exactly for each photo insight.",
     "Emotion candidate values must be lowercase snake_case English strings.",

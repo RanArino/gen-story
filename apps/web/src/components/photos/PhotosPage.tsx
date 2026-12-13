@@ -9,6 +9,7 @@ import {
   deletePhotoAsset,
   listPhotoAssets,
   patchPhotoAsset,
+  patchPhotoNote,
   reorderPhotos,
   restorePhotoAsset,
   uploadPhotoAsset,
@@ -360,6 +361,13 @@ export function PhotosPage({ projectId }: { projectId: string }) {
                   onDragEnd={() => setDragIndex(null)}
                   onDropOn={() => handleReorder(index)}
                   onUsageChange={handleUsageChange}
+                  onNoteSaved={(updated) =>
+                    setPhotos((items) =>
+                      items.map((item) =>
+                        item.id === updated.id ? updated : item,
+                      ),
+                    )
+                  }
                   onDelete={handleDelete}
                 />
               ))}
@@ -422,6 +430,7 @@ function PhotoCard({
   onDragEnd,
   onDropOn,
   onUsageChange,
+  onNoteSaved,
   onDelete,
 }: {
   photo: PhotoAssetDto;
@@ -433,10 +442,37 @@ function PhotoCard({
   onDragEnd: () => void;
   onDropOn: () => void;
   onUsageChange: (id: string, usage: UsageValue) => void;
+  onNoteSaved: (updated: PhotoAssetDto) => void;
   onDelete: (id: string) => void;
 }) {
   const t = useTranslations("photos");
   const imgUrl = storageKeyToUrl(photo.storageKey);
+
+  const [note, setNote] = useState(photo.notes ?? "");
+  const [asCaption, setAsCaption] = useState(photo.noteUse === "caption");
+  const [savingNote, setSavingNote] = useState(false);
+  const [noteError, setNoteError] = useState("");
+  const changed =
+    note !== (photo.notes ?? "") || asCaption !== (photo.noteUse === "caption");
+  async function saveNote() {
+    setSavingNote(true);
+    setNoteError("");
+    try {
+      const updated = await patchPhotoNote(photo.id, {
+        notes: note,
+        noteUse: asCaption ? "caption" : "private",
+      });
+      setNote(updated.notes ?? "");
+      setAsCaption(updated.noteUse === "caption");
+      onNoteSaved(updated);
+    } catch (error) {
+      setNoteError(
+        error instanceof Error ? error.message : t("errors.updateFailed"),
+      );
+    } finally {
+      setSavingNote(false);
+    }
+  }
 
   return (
     <div
@@ -478,6 +514,36 @@ function PhotoCard({
           </button>
         ))}
       </div>
+      <details className={styles.memory}>
+        <summary>{t("memory.label")}</summary>
+        <fieldset disabled={savingNote}>
+          <label>
+            {t("memory.line")}
+            <input
+              value={note}
+              maxLength={120}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={asCaption}
+              onChange={(e) => setAsCaption(e.target.checked)}
+            />{" "}
+            {t("memory.caption")}
+          </label>
+          <small>{t(asCaption ? "memory.shared" : "memory.private")}</small>
+          <button
+            className="btn btn-secondary"
+            disabled={!changed}
+            onClick={saveNote}
+          >
+            {t("memory.save")}
+          </button>
+          {noteError && <p role="alert">{noteError}</p>}
+        </fieldset>
+      </details>
       <button
         className={styles.deleteBtn}
         onClick={() => onDelete(photo.id)}

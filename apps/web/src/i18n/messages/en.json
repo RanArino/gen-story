@@ -63,6 +63,14 @@
     }
   },
   "photos": {
+    "memory": {
+      "label": "Memory",
+      "line": "A line to remember",
+      "caption": "Use as a caption",
+      "shared": "Available to AI and story exports.",
+      "private": "Private to this project.",
+      "save": "Save memory"
+    },
     "title": "Photos",
     "subtitle": "Upload and manage the photos for this project",
     "uploadButton": "Upload photos",

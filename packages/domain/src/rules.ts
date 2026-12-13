@@ -5,6 +5,7 @@ import {
   type GenerationRequestStatus,
   type PhotoAsset,
   type PhotoInsight,
+  type PhotoNoteUse,
   type PhotoUsage,
   type Scene,
   type SceneBridge,
@@ -14,6 +15,7 @@ import {
   type TestAdjustmentId,
   type TestGenerationBatch,
   type Timestamp,
+  PHOTO_NOTE_MAX_LENGTH,
   isTestAdjustmentId,
 } from "./model";
 
@@ -192,6 +194,36 @@ export function updatePhotoUsage(
     usage,
     updatedAt,
   };
+}
+
+/** The creator's own words for a photo; a blank note clears it and any caption choice. */
+export function updatePhotoNote(
+  photoAsset: PhotoAsset,
+  input: { notes: string | null; noteUse?: PhotoNoteUse },
+  updatedAt: Timestamp,
+): PhotoAsset {
+  const notes = input.notes || null;
+  if (notes != null && notes.length > PHOTO_NOTE_MAX_LENGTH) {
+    throw new Error(
+      `Photo note must be at most ${PHOTO_NOTE_MAX_LENGTH} characters.`,
+    );
+  }
+  return {
+    ...photoAsset,
+    notes,
+    noteUse: input.noteUse ?? photoAsset.noteUse,
+    updatedAt,
+  };
+}
+
+/** The note a provider or published text may see: only one the creator chose as a caption. */
+export function sharedPhotoNote(photoAsset: PhotoAsset): string | null {
+  return photoAsset.noteUse === "caption" ? photoAsset.notes : null;
+}
+
+/** A copy of the photo that carries no private note, for provider requests. */
+export function withoutPrivateNote(photoAsset: PhotoAsset): PhotoAsset {
+  return { ...photoAsset, notes: sharedPhotoNote(photoAsset) };
 }
 
 export function sortScenesByOrderIndex<

@@ -2710,6 +2710,8 @@ describe("application use cases", () => {
           id: "photo_1",
           projectId: "project_1",
           name: "candidate.jpg",
+          notes: "Private memory",
+          noteUse: "private",
           usage: "candidate",
           storageKey: "candidate.jpg",
           mimeType: "image/jpeg",
@@ -2723,6 +2725,8 @@ describe("application use cases", () => {
           id: "photo_2",
           projectId: "project_1",
           name: "reference.jpg",
+          notes: "美咲と歩いた港",
+          noteUse: "caption",
           usage: "reference",
           storageKey: "reference.jpg",
           mimeType: "image/jpeg",
@@ -2806,6 +2810,12 @@ describe("application use cases", () => {
     expect(
       deps.photoAnalysisGeneration.calls[0]!.photos.map((photo) => photo.id),
     ).toEqual(["photo_1", "photo_2"]);
+    expect(
+      deps.photoAnalysisGeneration.calls[0]!.photos.map((photo) => photo.notes),
+    ).toEqual([null, "美咲と歩いた港"]);
+    expect(JSON.stringify(deps.photoAnalysisGeneration.calls[0])).not.toContain(
+      "Private memory",
+    );
     expect(deps.photoAnalysisGeneration.calls[0]!.storyboard?.id).toBe(
       "storyboard_1",
     );

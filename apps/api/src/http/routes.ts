@@ -734,6 +734,8 @@ export function buildRouter(deps: ApiDependencies): Router {
       const result = await updatePhotoCuration(deps, {
         photoAssetId,
         usage: parsed.data.usage,
+        notes: parsed.data.notes,
+        noteUse: parsed.data.noteUse,
       });
 
       if (!result.ok) {

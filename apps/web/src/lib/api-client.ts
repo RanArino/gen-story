@@ -406,6 +406,17 @@ export async function patchPhotoAsset(
   });
 }
 
+export async function patchPhotoNote(
+  photoAssetId: string,
+  note: { notes: string | null; noteUse: "private" | "caption" },
+): Promise<PhotoAssetDto> {
+  return request<PhotoAssetDto>(
+    "PATCH",
+    `/api/photo-assets/${photoAssetId}`,
+    note,
+  );
+}
+
 export async function reorderPhotos(
   projectId: string,
   photoAssetIds: string[],

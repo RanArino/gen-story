@@ -7,7 +7,11 @@ import {
   type UseCaseError,
   type UseCaseResult,
 } from "@gen-story/application";
-import type { AgentProvider, ChangeProposal } from "@gen-story/domain";
+import {
+  sharedPhotoNote,
+  type AgentProvider,
+  type ChangeProposal,
+} from "@gen-story/domain";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 
@@ -268,7 +272,7 @@ const readStoryboardPhotosTool: McpToolDefinition = {
         orderIndex: scene.orderIndex,
         photoAssetId: photo.id,
         name: photo.name,
-        notes: photo.notes,
+        notes: sharedPhotoNote(photo),
         storageKey: photo.storageKey,
         globalIndex: entries.length + 1,
       });
