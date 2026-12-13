@@ -84,6 +84,8 @@ import {
   resolveAgentRuntimeAvailability,
 } from "../agent-runtime/runtime-config";
 import { exportStoryboardAssetBundle } from "../exports/local-storyboard-asset-export";
+import { resolveFilmResume } from "../film/resume";
+import type { FilmResumeDto } from "@gen-story/shared";
 import { composeScenePrompt } from "../generation/compose-scene-prompt";
 import {
   handleProjectMcpHttpRequest,
@@ -352,6 +354,25 @@ export function buildRouter(deps: ApiDependencies): Router {
       includeDeleted,
     );
     sendJson(res, 200, { projects: projects.map(toProjectDto) });
+  });
+
+  // GET /api/film-resume
+  // One state per active project so Projects can offer the right next action.
+  router.add("GET", "/api/film-resume", async (_req, res) => {
+    const principal = await requirePrincipal(deps, res);
+    if (principal == null) return;
+
+    const projects = await deps.projects.findByOrganizationId(
+      principal.organization.id,
+      false,
+    );
+    const states: Record<string, FilmResumeDto> = {};
+    for (const project of projects) {
+      states[project.id] = deps.film
+        ? await resolveFilmResume(deps.film.repository, project.id)
+        : { kind: "none" };
+    }
+    sendJson(res, 200, { states });
   });
 
   // POST /api/projects

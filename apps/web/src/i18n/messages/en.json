@@ -37,6 +37,13 @@
     "deletedAt": "Deleted {date}",
     "deleteFailed": "Delete failed",
     "restoreFailed": "Restore failed",
+    "resume": {
+      "watch": "Watch film",
+      "download": "Download",
+      "edit": "Continue editing",
+      "rendering": "View export in progress",
+      "export_failed": "Export failed — open Film"
+    },
     "createTitle": "Create new project",
     "createSubtitle": "Give your project a name to begin.",
     "nameLabel": "Project name",

@@ -136,6 +136,17 @@ export function FilmPage({ projectId }: { projectId: string }) {
     else dialogRef.current?.close();
   }, [dialog]);
 
+  const openedJob = useRef<string | null>(null);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("job");
+    const job = detail?.jobs.find((item) => item.id === id);
+    if (!job || openedJob.current === job.id) return;
+    openedJob.current = job.id;
+    setRequestedJobId(job.id);
+    setExportScope(job.chapterId);
+    setExporting(true);
+  }, [detail]);
+
   const load = useCallback(async () => {
     const value = await getFilm(projectId, subtitles);
     setDetail(value);

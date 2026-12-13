@@ -106,6 +106,14 @@ export type ProjectDto = {
   updatedAt: string;
 };
 
+/** Next action for a project on the Projects screen. */
+export type FilmResumeDto =
+  | { kind: "none" }
+  | { kind: "edit" }
+  | { kind: "rendering"; jobId: string }
+  | { kind: "export_failed"; jobId: string }
+  | { kind: "watch"; jobId: string };
+
 export type PhotoAssetDto = {
   id: string;
   projectId: string;

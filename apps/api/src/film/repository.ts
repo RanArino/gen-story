@@ -49,7 +49,7 @@ export class SqliteFilmRepository implements FilmRepositoryPort {
   }
   async jobs(projectId: string): Promise<FilmJob[]> {
     return this.db
-      .select()
+      .select({ document: filmJobs.document })
       .from(filmJobs)
       .where(eq(filmJobs.projectId, projectId))
       .orderBy(desc(filmJobs.createdAt))

@@ -37,6 +37,13 @@
     "deletedAt": "削除 {date}",
     "deleteFailed": "削除に失敗しました",
     "restoreFailed": "復元に失敗しました",
+    "resume": {
+      "watch": "映画を見る",
+      "download": "ダウンロード",
+      "edit": "編集を続ける",
+      "rendering": "書き出しの進行状況を見る",
+      "export_failed": "書き出しに失敗しました — Filmを開く"
+    },
     "createTitle": "新しいプロジェクトを作成",
     "createSubtitle": "プロジェクトに名前を付けて始めましょう。",
     "nameLabel": "プロジェクト名",

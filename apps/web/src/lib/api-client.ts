@@ -927,6 +927,15 @@ export async function exportStoryboardAssetBundle(
   });
 }
 
+export async function listFilmResume(): Promise<
+  Record<string, import("@gen-story/shared").FilmResumeDto>
+> {
+  const data = await request<{
+    states: Record<string, import("@gen-story/shared").FilmResumeDto>;
+  }>("GET", "/api/film-resume");
+  return data.states;
+}
+
 // ── User preferences ──────────────────────────────────────────────────────────
 
 export async function getUserLanguagePreference(): Promise<UserPreferenceDto> {
