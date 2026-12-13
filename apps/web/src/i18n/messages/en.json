@@ -540,6 +540,17 @@
     "generationHistory": "Generation history",
     "exportJson": "Export Storyboard JSON",
     "exportAssets": "Export images and prompts locally",
+    "storyPanel": {
+      "title": "Three-panel story (PNG)",
+      "hint": "One portrait image with three scenes. Each panel uses the adopted illustration, or the original photo if none is adopted. No new images are generated.",
+      "needThree": "Needs at least three scenes with an image.",
+      "panelLabel": "Panel {n}",
+      "captions": "Include captions",
+      "download": "Download PNG",
+      "rendering": "Creating…",
+      "distinct": "Choose three different scenes.",
+      "failed": "Could not create the PNG"
+    },
     "assetSelection": {
       "label": "Images to export: ",
       "placeholder": "Select images",

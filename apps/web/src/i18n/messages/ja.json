@@ -540,6 +540,17 @@
     "generationHistory": "生成履歴",
     "exportJson": "絵コンテJSONをエクスポート",
     "exportAssets": "画像・プロンプトをローカルへ書き出し",
+    "storyPanel": {
+      "title": "3コマのストーリー（PNG）",
+      "hint": "3つのシーンを縦長の1枚にまとめます。各コマは採用したイラスト、なければ元の写真を使います。新しい画像は生成しません。",
+      "needThree": "画像のあるシーンが3つ以上必要です。",
+      "panelLabel": "コマ{n}",
+      "captions": "シーンのタイトルをキャプションにする",
+      "download": "PNGをダウンロード",
+      "rendering": "作成中…",
+      "distinct": "異なる3つのシーンを選んでください。",
+      "failed": "PNGを作成できませんでした"
+    },
     "assetSelection": {
       "label": "書き出す画像: ",
       "placeholder": "画像を選択",

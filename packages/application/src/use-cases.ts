@@ -3828,6 +3828,7 @@ export type StoryboardExportScene = {
   cameraDirection: string;
   lightingDirection: string;
   notes: string;
+  memoryCaption?: string | null;
   sourcePhotoStorageKey: string | null;
   sourcePhotoMimeType: string | null;
   adoptedImageStorageKey: string | null;
@@ -3873,12 +3874,15 @@ export async function exportStoryboardAsJson(
       const primaryPhotoAsset = scene.photoAssets.find(
         (p) => p.role === "primary",
       );
+      let memoryCaption: string | null = null;
       let sourcePhotoStorageKey: string | null = null;
       let sourcePhotoMimeType: string | null = null;
       if (primaryPhotoAsset) {
         const photo = await deps.photoAssets.findById(
           primaryPhotoAsset.photoAssetId,
         );
+        if (photo?.noteUse === "caption") memoryCaption = photo.notes ?? "";
+        else if (photo && photo.name === scene.title) memoryCaption = "";
         sourcePhotoStorageKey = photo?.storageKey ?? null;
         sourcePhotoMimeType = photo?.mimeType ?? null;
       }
@@ -3904,6 +3908,7 @@ export async function exportStoryboardAsJson(
         cameraDirection: scene.cameraDirection,
         lightingDirection: scene.lightingDirection,
         notes: scene.notes,
+        ...(memoryCaption !== null && { memoryCaption }),
         sourcePhotoStorageKey,
         sourcePhotoMimeType,
         adoptedImageStorageKey,

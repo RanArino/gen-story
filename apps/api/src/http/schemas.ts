@@ -129,6 +129,13 @@ export const ExportStoryboardAssetsSchema = z
   })
   .strict();
 
+export const ExportStoryPanelSchema = z
+  .object({
+    sceneIds: z.array(z.string().min(1)).length(3),
+    captions: z.boolean(),
+  })
+  .strict();
+
 export const CreateTemplateScenesSchema = z.object({
   photoAssetIds: z.array(z.string().min(1)).min(1).max(30),
   // Opt-in: enqueues one AI fill job per created scene, so it bills one model
