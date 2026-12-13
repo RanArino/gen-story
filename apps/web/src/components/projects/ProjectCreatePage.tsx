@@ -8,22 +8,11 @@ import { AppShell } from "../AppShell";
 import { ErrorAlert } from "../ErrorAlert";
 import styles from "./ProjectCreatePage.module.css";
 
-const OCCASIONS = [
-  { value: "", labelKey: "general" },
-  { value: "anniversary", labelKey: "anniversary" },
-  { value: "graduation", labelKey: "graduation" },
-  { value: "birthday", labelKey: "birthday" },
-  { value: "travel", labelKey: "travel" },
-  { value: "wedding", labelKey: "wedding" },
-  { value: "other", labelKey: "other" },
-] as const;
-
 export function ProjectCreatePage() {
   const router = useRouter();
   const t = useTranslations("projects");
   const tCommon = useTranslations("common");
   const [name, setName] = useState("");
-  const [occasion, setOccasion] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,7 +22,7 @@ export function ProjectCreatePage() {
     setSubmitting(true);
     setError(null);
     try {
-      const project = await createProject(name.trim(), occasion || undefined);
+      const project = await createProject(name.trim());
       router.push(`/projects/${project.id}/photos`);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : t("createFailed"));
@@ -63,24 +52,6 @@ export function ProjectCreatePage() {
             required
             autoFocus
           />
-        </div>
-
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="proj-occasion">
-            {t("occasionLabel")}
-          </label>
-          <select
-            id="proj-occasion"
-            className={styles.input}
-            value={occasion}
-            onChange={(e) => setOccasion(e.target.value)}
-          >
-            {OCCASIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {t(`occasions.${o.labelKey}`)}
-              </option>
-            ))}
-          </select>
         </div>
 
         {error && <ErrorAlert message={error} />}

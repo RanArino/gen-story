@@ -333,11 +333,8 @@ export async function restoreProject(projectId: string): Promise<ProjectDto> {
   return request<ProjectDto>("POST", `/api/projects/${projectId}/restore`);
 }
 
-export async function createProject(
-  name: string,
-  occasion?: string,
-): Promise<ProjectDto> {
-  return request<ProjectDto>("POST", "/api/projects", { name, occasion });
+export async function createProject(name: string): Promise<ProjectDto> {
+  return request<ProjectDto>("POST", "/api/projects", { name });
 }
 
 // ── Photo Assets ──────────────────────────────────────────────────────────────
