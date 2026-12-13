@@ -92,6 +92,16 @@
           "image": {
             "$ref": "urn:film-spike:common#/$defs/localId"
           },
+          "reveal": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "image": { "$ref": "urn:film-spike:common#/$defs/localId" },
+              "t0": { "type": "number", "minimum": 0, "maximum": 600 },
+              "t1": { "type": "number", "minimum": 0, "maximum": 600 }
+            },
+            "required": ["image", "t0", "t1"]
+          },
           "t0": {
             "type": "number",
             "minimum": 0,

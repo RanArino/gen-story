@@ -144,6 +144,7 @@ export function toPhotoAssetDto(asset: PhotoAsset): PhotoAssetDto {
     checksum: asset.checksum,
     sourceKind: asset.sourceKind,
     notes: asset.notes,
+    noteUse: asset.noteUse,
     position: asset.position,
     deletedAt: asset.deletedAt,
     createdAt: asset.createdAt,

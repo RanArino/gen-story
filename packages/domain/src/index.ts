@@ -30,6 +30,7 @@ export type {
   PhotoAssetId,
   PhotoFidelity,
   PhotoInsight,
+  PhotoNoteUse,
   PhotoUsage,
   Project,
   ProjectId,
@@ -66,6 +67,7 @@ export {
   createGenerationRequest,
   createOrganization,
   createPhotoAsset,
+  PHOTO_NOTE_MAX_LENGTH,
   createProject,
   createProjectPhotoAnalysis,
   createScene,
@@ -105,6 +107,9 @@ export {
   transitionGenerationRequestStatus,
   unconfirmTestGenerationBatch,
   updatePhotoUsage,
+  updatePhotoNote,
+  sharedPhotoNote,
+  withoutPrivateNote,
   updateStylePreset,
 } from "./rules";
 export type {
@@ -200,6 +205,7 @@ export {
   selectChangeProposalChoiceOption,
 } from "./change-proposal";
 export {
+  sceneRevealWindow,
   FILM_ASPECTS,
   FILM_SUBTITLE_MODES,
   MIN_TIMED_PHOTO_MS,

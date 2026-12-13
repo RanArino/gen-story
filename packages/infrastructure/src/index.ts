@@ -79,6 +79,8 @@ export interface RuntimeInput {
   scenes: {
     id: string;
     asset: string;
+    /** An illustration this scene dissolves into after its original photo. */
+    reveal?: { asset: string };
     caption: string;
     subtitle?: string;
     source: string;

@@ -218,6 +218,75 @@ const treatment = (): FilmTreatment => ({
 });
 
 describe("Film persistence and image selection", () => {
+  it("saves only the previewed candidate order and preserves an existing edit on retry", async () => {
+    const { db, repository, photo, deps, scene } = await fixture();
+    const repos = createSqliteRepositories(db.db);
+    await repos.photoAssets.save(photo);
+    const board = await deps.storyboards.findById(scene.storyboardId);
+    await repos.storyboards.save(board!);
+    await repos.scenes.save(scene);
+    await repos.photoAssets.save({
+      ...photo,
+      id: "second",
+      position: 1,
+      checksum: "second",
+    });
+    await repos.photoAssets.save({
+      ...photo,
+      id: "ref",
+      usage: "reference",
+      checksum: "ref",
+    });
+    expect(() =>
+      repository.createFirstCut("project", ["second", "photo"]),
+    ).toThrow(/changed/);
+    expect(await repository.get("project")).toBeNull();
+    expect(repository.createFirstCut("project", ["photo", "second"])).toBe(
+      "created",
+    );
+    const cut = (await repository.get("project"))!;
+    expect(cut.originalPhotoCut).toBe(true);
+    expect(cut.chapters[0]!.scenes.map((s) => s.sceneId)[0]).toBe(scene.id);
+    expect(cut.chapters[0]!.durationMs).toBe(6000);
+    const edited = { ...cut, title: "My edit", revision: 2 };
+    expect(await repository.save(edited, 1)).toBe(true);
+    expect(repository.createFirstCut("project", ["photo", "second"])).toBe(
+      "existing",
+    );
+    expect(await repository.get("project")).toEqual(edited);
+    expect(await repos.scenes.findByStoryboardId(board!.id)).toHaveLength(2);
+  });
+
+  it("renders the original locally while preserving the Storyboard adoption", async () => {
+    const { service, deps, photo, scene, planner } = await fixture();
+    const bytes = await sharp({
+      create: { width: 64, height: 64, channels: 3, background: "#2871ac" },
+    })
+      .png()
+      .toBuffer();
+    await deps.objectStorage.putObject({
+      key: photo.storageKey,
+      body: bytes,
+      contentType: "image/png",
+    });
+    const saved = await service.save(
+      { ...treatment(), originalPhotoCut: true },
+      0,
+    );
+    const prepared = await service.prepare(saved);
+    expect(prepared.compiled[0]?.directionSource).toBe(
+      "original-photo-template",
+    );
+    expect(prepared.timing[0]?.blocked).toBeNull();
+    expect(
+      (await deps.scenes.findById(scene.id))?.adoptedGeneratedImageId,
+    ).toBe("image");
+    await expect(
+      service.requestDirection("project", { scope: "film", regenerate: false }),
+    ).rejects.toThrow(/original-photo mode/);
+    expect(planner.plan).not.toHaveBeenCalled();
+  });
+
   it("drops caption overrides for deleted scenes from the editable treatment", async () => {
     const { service, deps } = await fixture();
     const draft = treatment();
@@ -278,6 +347,70 @@ describe("Film persistence and image selection", () => {
     const hidden = await service.prepare(await service.get("project"));
     expect(hidden.compiled[0]!.direction.captions).toEqual([]);
   });
+  it("keeps the original playable when the Film-local illustration file disappears", async () => {
+    const { service, deps, photo } = await fixture();
+    const bytes = await sharp({
+      create: { width: 32, height: 32, channels: 3, background: "white" },
+    })
+      .png()
+      .toBuffer();
+    await deps.objectStorage.putObject({
+      key: photo.storageKey,
+      body: bytes,
+      contentType: "image/png",
+    });
+    const plan = {
+      ...treatment(),
+      revision: 1,
+      originalPhotoCut: true,
+      sceneReveals: { scene: { generatedImageId: "image" } },
+    };
+    const prepared = await service.prepare(plan);
+    expect(prepared.skippedReveals).toEqual(["scene"]);
+    expect(prepared.compiled[0]!.direction.scenes[0]?.reveal).toBeUndefined();
+    expect((await deps.scenes.findById("scene"))?.adoptedGeneratedImageId).toBe(
+      "image",
+    );
+  });
+
+  it.each(["美咲と歩いた港", ""])(
+    "preserves a creator caption through repeated AI revisions: %s",
+    async (text) => {
+      const { service, deps } = await fixture();
+      const bytes = await sharp({
+        create: { width: 32, height: 32, channels: 3, background: "white" },
+      })
+        .png()
+        .toBuffer();
+      await deps.objectStorage.putObject({
+        key: "data/uploads/generated.png",
+        body: bytes,
+        contentType: "image/png",
+      });
+      await service.save(
+        { ...treatment(), sceneCaptions: { scene: { ja: text, en: "" } } },
+        0,
+      );
+      const first = await approveAll(service);
+      const [proposal] = await service.requestDirection("project", {
+        scope: "film",
+        regenerate: true,
+      });
+      await vi.waitFor(async () =>
+        expect(
+          (await service.direction.repository.list("project")).find(
+            (p) => p.id === proposal!.id,
+          )?.status,
+        ).toBe("proposed"),
+      );
+      await service.approveDirection("project", proposal!.id, first.revision);
+      expect((await service.get("project")).sceneCaptions?.scene).toEqual({
+        ja: text,
+        en: "",
+      });
+    },
+  );
+
   it("starts with unassigned photos instead of a catch-all Chapter", async () => {
     const { service } = await fixture();
     expect((await service.get("project")).chapters).toEqual([]);

@@ -9,6 +9,7 @@ import {
   deletePhotoAsset,
   listPhotoAssets,
   patchPhotoAsset,
+  patchPhotoNote,
   reorderPhotos,
   restorePhotoAsset,
   uploadPhotoAsset,
@@ -16,6 +17,7 @@ import {
 import { storageKeyToUrl } from "../../lib/image-url";
 import { AppShell } from "../AppShell";
 import { ErrorAlert } from "../ErrorAlert";
+import { PhotoPreview } from "./PhotoPreview";
 import styles from "./PhotosPage.module.css";
 
 type UsageValue = PhotoUsage;
@@ -30,6 +32,7 @@ export function PhotosPage({ projectId }: { projectId: string }) {
   const [photos, setPhotos] = useState<PhotoAssetDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<PhotoAssetDto[] | null>(null);
   const [uploading, setUploading] = useState<string[]>([]);
   const [tab, setTab] = useState<"upload" | "manage">("upload");
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -163,8 +166,7 @@ export function PhotosPage({ projectId }: { projectId: string }) {
   }
 
   const allSelected =
-    activePhotos.length > 0 &&
-    activePhotos.every((p) => selectedIds.has(p.id));
+    activePhotos.length > 0 && activePhotos.every((p) => selectedIds.has(p.id));
   const someSelected = selectedIds.size > 0;
 
   function toggleSelectAll() {
@@ -202,6 +204,10 @@ export function PhotosPage({ projectId }: { projectId: string }) {
     }
   }
 
+  const candidates = activePhotos.filter(
+    (photo) => photo.usage === "candidate",
+  );
+
   return (
     <AppShell projectId={projectId}>
       <div className="screen-header">
@@ -209,6 +215,19 @@ export function PhotosPage({ projectId }: { projectId: string }) {
         <p>{t("subtitle")}</p>
       </div>
 
+      {preview && (
+        <PhotoPreview photos={preview} onClose={() => setPreview(null)} />
+      )}
+      {candidates.length > 0 && (
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={uploading.length > 0}
+          onClick={() => setPreview(candidates)}
+        >
+          {t("preview.play")}
+        </button>
+      )}
       <div className={styles.tabs}>
         <button
           className={`${styles.tab} ${tab === "upload" ? styles.tabActive : ""}`}
@@ -267,8 +286,7 @@ export function PhotosPage({ projectId }: { projectId: string }) {
                 type="checkbox"
                 checked={allSelected}
                 ref={(el) => {
-                  if (el)
-                    el.indeterminate = someSelected && !allSelected;
+                  if (el) el.indeterminate = someSelected && !allSelected;
                 }}
                 onChange={toggleSelectAll}
                 className={styles.selectAllCheckbox}
@@ -341,11 +359,12 @@ export function PhotosPage({ projectId }: { projectId: string }) {
               className={styles.photoGrid}
               style={
                 {
-                  "--grid-min": viewSize === "small"
-                    ? "120px"
-                    : viewSize === "large"
-                      ? "300px"
-                      : "200px",
+                  "--grid-min":
+                    viewSize === "small"
+                      ? "120px"
+                      : viewSize === "large"
+                        ? "300px"
+                        : "200px",
                 } as React.CSSProperties
               }
             >
@@ -361,6 +380,13 @@ export function PhotosPage({ projectId }: { projectId: string }) {
                   onDragEnd={() => setDragIndex(null)}
                   onDropOn={() => handleReorder(index)}
                   onUsageChange={handleUsageChange}
+                  onNoteSaved={(updated) =>
+                    setPhotos((items) =>
+                      items.map((item) =>
+                        item.id === updated.id ? updated : item,
+                      ),
+                    )
+                  }
                   onDelete={handleDelete}
                 />
               ))}
@@ -423,6 +449,7 @@ function PhotoCard({
   onDragEnd,
   onDropOn,
   onUsageChange,
+  onNoteSaved,
   onDelete,
 }: {
   photo: PhotoAssetDto;
@@ -434,10 +461,37 @@ function PhotoCard({
   onDragEnd: () => void;
   onDropOn: () => void;
   onUsageChange: (id: string, usage: UsageValue) => void;
+  onNoteSaved: (updated: PhotoAssetDto) => void;
   onDelete: (id: string) => void;
 }) {
   const t = useTranslations("photos");
   const imgUrl = storageKeyToUrl(photo.storageKey);
+
+  const [note, setNote] = useState(photo.notes ?? "");
+  const [asCaption, setAsCaption] = useState(photo.noteUse === "caption");
+  const [savingNote, setSavingNote] = useState(false);
+  const [noteError, setNoteError] = useState("");
+  const changed =
+    note !== (photo.notes ?? "") || asCaption !== (photo.noteUse === "caption");
+  async function saveNote() {
+    setSavingNote(true);
+    setNoteError("");
+    try {
+      const updated = await patchPhotoNote(photo.id, {
+        notes: note,
+        noteUse: asCaption ? "caption" : "private",
+      });
+      setNote(updated.notes ?? "");
+      setAsCaption(updated.noteUse === "caption");
+      onNoteSaved(updated);
+    } catch (error) {
+      setNoteError(
+        error instanceof Error ? error.message : t("errors.updateFailed"),
+      );
+    } finally {
+      setSavingNote(false);
+    }
+  }
 
   return (
     <div
@@ -479,6 +533,36 @@ function PhotoCard({
           </button>
         ))}
       </div>
+      <details className={styles.memory}>
+        <summary>{t("memory.label")}</summary>
+        <fieldset disabled={savingNote}>
+          <label>
+            {t("memory.line")}
+            <input
+              value={note}
+              maxLength={120}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={asCaption}
+              onChange={(e) => setAsCaption(e.target.checked)}
+            />{" "}
+            {t("memory.caption")}
+          </label>
+          <small>{t(asCaption ? "memory.shared" : "memory.private")}</small>
+          <button
+            className="btn btn-secondary"
+            disabled={!changed}
+            onClick={saveNote}
+          >
+            {t("memory.save")}
+          </button>
+          {noteError && <p role="alert">{noteError}</p>}
+        </fieldset>
+      </details>
       <button
         className={styles.deleteBtn}
         onClick={() => onDelete(photo.id)}

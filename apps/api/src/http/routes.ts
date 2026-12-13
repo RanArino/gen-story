@@ -84,6 +84,9 @@ import {
   resolveAgentRuntimeAvailability,
 } from "../agent-runtime/runtime-config";
 import { exportStoryboardAssetBundle } from "../exports/local-storyboard-asset-export";
+import { renderStoryPanelPng } from "../exports/story-panel-export";
+import { resolveFilmResume } from "../film/resume";
+import type { FilmResumeDto } from "@gen-story/shared";
 import { composeScenePrompt } from "../generation/compose-scene-prompt";
 import {
   handleProjectMcpHttpRequest,
@@ -135,6 +138,7 @@ import {
   CreateGenerationRequestSchema,
   CreateCustomStyleSchema,
   ExportStoryboardAssetsSchema,
+  ExportStoryPanelSchema,
   ReorderPhotosSchema,
   ReorderScenesSchema,
   CreateProjectSchema,
@@ -354,6 +358,25 @@ export function buildRouter(deps: ApiDependencies): Router {
     sendJson(res, 200, { projects: projects.map(toProjectDto) });
   });
 
+  // GET /api/film-resume
+  // One state per active project so Projects can offer the right next action.
+  router.add("GET", "/api/film-resume", async (_req, res) => {
+    const principal = await requirePrincipal(deps, res);
+    if (principal == null) return;
+
+    const projects = await deps.projects.findByOrganizationId(
+      principal.organization.id,
+      false,
+    );
+    const states: Record<string, FilmResumeDto> = {};
+    for (const project of projects) {
+      states[project.id] = deps.film
+        ? await resolveFilmResume(deps.film.repository, project.id)
+        : { kind: "none" };
+    }
+    sendJson(res, 200, { states });
+  });
+
   // POST /api/projects
   router.add("POST", "/api/projects", async (req, res) => {
     const principal = await requirePrincipal(deps, res);
@@ -503,6 +526,95 @@ export function buildRouter(deps: ApiDependencies): Router {
         assetSelection: parsed.data.assetSelection,
       });
       sendJson(res, 201, exported);
+    },
+  );
+
+  // POST /api/storyboards/:storyboardId/story-panel
+  // Three selected scenes (adopted illustration, else source photo) as one
+  // portrait PNG. Local composition only; no generation.
+  router.add(
+    "POST",
+    "/api/storyboards/:storyboardId/story-panel",
+    async (req, res, params) => {
+      const principal = await requirePrincipal(deps, res);
+      if (principal == null) return;
+
+      let rawBody: unknown;
+      try {
+        rawBody = await readJsonBody(req);
+      } catch (err) {
+        sendJson(
+          res,
+          400,
+          badRequestBody(err instanceof Error ? err.message : "Bad request."),
+        );
+        return;
+      }
+      const parsed = ExportStoryPanelSchema.safeParse(rawBody);
+      if (!parsed.success) {
+        sendJson(res, 422, errorBody("validation_error", parsed.error.message));
+        return;
+      }
+
+      const storyboardId = getParam(params, "storyboardId");
+      const storyboard = await deps.storyboards.findById(storyboardId);
+      if (storyboard == null) {
+        sendJson(res, 404, notFoundBody("Storyboard not found."));
+        return;
+      }
+      const project = await deps.projects.findById(storyboard.projectId);
+      if (
+        project == null ||
+        project.organizationId !== principal.organization.id
+      ) {
+        sendJson(res, 403, forbiddenBody());
+        return;
+      }
+
+      const result = await exportStoryboardAsJson(deps, { storyboardId });
+      if (!result.ok) {
+        sendJson(
+          res,
+          useCaseErrorToStatus(result.error.code),
+          errorBody(result.error.code, result.error.message),
+        );
+        return;
+      }
+
+      const panels: { image: Uint8Array; caption: string }[] = [];
+      for (const sceneId of parsed.data.sceneIds) {
+        const scene = result.value.scenes.find((s) => s.id === sceneId);
+        if (scene == null) {
+          sendJson(res, 404, notFoundBody("Scene not found."));
+          return;
+        }
+        const key = scene.adoptedImageStorageKey ?? scene.sourcePhotoStorageKey;
+        const image =
+          key == null ? null : await deps.objectStorage.getObject(key);
+        if (image == null) {
+          sendJson(
+            res,
+            422,
+            errorBody(
+              "validation_error",
+              `Scene "${scene.title}" has no image to place in the panel.`,
+            ),
+          );
+          return;
+        }
+        panels.push({ image, caption: scene.memoryCaption ?? scene.title });
+      }
+
+      const png = await renderStoryPanelPng(panels, {
+        captions: parsed.data.captions,
+      });
+      res.writeHead(200, {
+        "Content-Type": "image/png",
+        "Content-Length": png.length,
+        "Cache-Control": "private, no-store",
+        "Content-Disposition": `attachment; filename="story-panel-${storyboardId}.png"`,
+      });
+      res.end(png);
     },
   );
 
@@ -713,6 +825,8 @@ export function buildRouter(deps: ApiDependencies): Router {
       const result = await updatePhotoCuration(deps, {
         photoAssetId,
         usage: parsed.data.usage,
+        notes: parsed.data.notes,
+        noteUse: parsed.data.noteUse,
       });
 
       if (!result.ok) {

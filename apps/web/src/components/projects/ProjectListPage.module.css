@@ -81,6 +81,18 @@
   gap: 4px;
 }
 
+.resume {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.resume :global(.btn) {
+  font-size: 13px;
+  padding: 6px 12px;
+}
+
 .deleteBtn {
   background: none;
   border: none;

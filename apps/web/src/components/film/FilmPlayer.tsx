@@ -5,6 +5,7 @@ import {
   FILM_LAYOUT_LIMITS,
   FULL_FRAME_LAYOUT,
 } from "@gen-story/domain/film-layout";
+import { sceneRevealWindow } from "@gen-story/domain";
 import { previewLayout } from "@gen-story/infrastructure/camera-preview";
 import type {
   FilmAspect,
@@ -443,6 +444,7 @@ export function usePlayback(
 
 export function FilmPlayer({
   src,
+  revealSrc,
   title,
   camera,
   aspect,
@@ -461,6 +463,7 @@ export function FilmPlayer({
   layoutButton,
 }: {
   src: string | null;
+  revealSrc?: string;
   title: string;
   camera: FilmSceneDirectionDto["camera"] | null;
   aspect: FilmAspect;
@@ -485,6 +488,17 @@ export function FilmPlayer({
   const t = useTranslations("film.workspace");
   const [playing, setPlaying] = useState(false);
   const isEditing = Boolean(editing);
+  const revealWindow = sceneRevealWindow(durationMs / 1000);
+  const mix = Math.max(
+    0,
+    Math.min(
+      1,
+      (playhead - revealWindow.startFraction) /
+        (revealWindow.endFraction - revealWindow.startFraction),
+    ),
+  );
+  const [failedReveal, setFailedReveal] = useState<string | null>(null);
+
   useEffect(() => {
     if (isEditing) setPlaying(false);
   }, [isEditing]);
@@ -496,19 +510,48 @@ export function FilmPlayer({
       {status}
       {editing && layoutBar}
       {src ? (
-        <FramedPhoto
-          src={src}
-          alt={title}
-          camera={camera}
-          p={playhead}
-          aspect={aspect}
-          reducedMotion={reducedMotion}
-          caption={caption}
-          layout={layout}
-          cardIndex={cardIndex}
-          frame={frame}
-          editing={editing}
-        />
+        <div style={{ position: "relative" }}>
+          <FramedPhoto
+            key={src}
+            src={src}
+            alt={title}
+            camera={camera}
+            p={playhead}
+            aspect={aspect}
+            reducedMotion={reducedMotion}
+            caption={caption}
+            layout={layout}
+            cardIndex={cardIndex}
+            frame={frame}
+            editing={editing}
+          />
+          {revealSrc && revealSrc !== failedReveal && (
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                inset: 0,
+                opacity: mix * mix * (3 - 2 * mix),
+                pointerEvents: "none",
+              }}
+              onErrorCapture={() => setFailedReveal(revealSrc)}
+            >
+              <FramedPhoto
+                key={revealSrc}
+                src={revealSrc}
+                alt=""
+                camera={camera}
+                p={playhead}
+                aspect={aspect}
+                reducedMotion={reducedMotion}
+                caption={caption}
+                layout={layout}
+                cardIndex={cardIndex}
+                frame={frame}
+              />
+            </div>
+          )}
+        </div>
       ) : (
         <div
           className={styles.frame}
@@ -520,7 +563,7 @@ export function FilmPlayer({
       <div className={styles.transport}>
         <button
           type="button"
-          disabled={!src || !camera || isEditing}
+          disabled={!src || (!camera && !revealSrc) || isEditing}
           aria-pressed={playing}
           onClick={() => {
             if (!playing && playhead >= 1) onPlayhead(0);
@@ -536,7 +579,7 @@ export function FilmPlayer({
           step={0.01}
           value={playhead}
           aria-label={t("playhead")}
-          disabled={!src || !camera}
+          disabled={!src || (!camera && !revealSrc)}
           onChange={(e) => {
             setPlaying(false);
             onPlayhead(Number(e.target.value));

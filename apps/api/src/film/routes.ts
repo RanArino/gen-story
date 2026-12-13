@@ -32,6 +32,7 @@ const layoutSchema = z
   })
   .strict();
 const draftSchema = z.object({
+  originalPhotoCut: z.boolean().optional(),
   expectedRevision: z.number().int().nonnegative(),
   title: z.string().trim().min(1).max(200),
   recipe: z.string().min(1),
@@ -42,6 +43,15 @@ const draftSchema = z.object({
     .record(
       z.string().min(1),
       z.object({ ja: z.string().max(120), en: z.string().max(200) }),
+    )
+    .optional(),
+  sceneReveals: z
+    .record(
+      z.string().min(1),
+      z.object({
+        generatedImageId: z.string().min(1).nullable(),
+        still: z.boolean().optional(),
+      }),
     )
     .optional(),
   layout: layoutSchema.optional(),
@@ -172,6 +182,19 @@ export function registerFilmRoutes(router: Router, deps: ApiDependencies) {
             undefined,
         );
       sendJson(res, 200, await service.detail(id, subtitles));
+    }),
+  );
+  router.add(
+    "POST",
+    `${base}/first-cut`,
+    guarded(async (req, res, _params, id) => {
+      const { photoIds } = z
+        .object({
+          photoIds: z.array(z.string().min(1)).min(1).max(30),
+        })
+        .parse(await readJsonBody(req));
+      const status = service.repository.createFirstCut(id, photoIds);
+      sendJson(res, status === "created" ? 201 : 200, { status });
     }),
   );
   router.add(

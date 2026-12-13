@@ -40,7 +40,38 @@ export interface FilmChapter {
   durationMs?: number;
   scenes: { sceneId: string; durationMs?: number }[];
 }
+/**
+ * Where a scene dissolves from its original photo to an illustration, as fractions of the
+ * scene's window. The original holds first, then the dissolve, then the illustration holds.
+ * The preview and the renderer both use this, so they cannot disagree.
+ */
+export const REVEAL_START_FRACTION = 0.4;
+export const REVEAL_MAX_SECONDS = 1.5;
+export const REVEAL_MAX_FRACTION = 0.4;
+export function sceneRevealWindow(durationSec: number): {
+  startFraction: number;
+  endFraction: number;
+} {
+  const length = Math.min(
+    REVEAL_MAX_SECONDS,
+    durationSec * REVEAL_MAX_FRACTION,
+  );
+  const startFraction = REVEAL_START_FRACTION;
+  return {
+    startFraction,
+    endFraction: startFraction + (durationSec > 0 ? length / durationSec : 0),
+  };
+}
+/** Film-local choice: this scene turns from its original photo into a generated version. */
+export interface FilmSceneReveal {
+  generatedImageId: string | null;
+  still?: boolean;
+}
 export interface FilmTreatment {
+  /** Per-scene original-to-illustration dissolve. Never changes the Storyboard adoption. */
+  sceneReveals?: Record<string, FilmSceneReveal>;
+  /** Original-photo template playback. Absent on existing AI-directed films. */
+  originalPhotoCut?: boolean;
   projectId: string;
   revision: number;
   title: string;
@@ -98,6 +129,14 @@ export function validateFilm(
       throw new Error(
         "Film captions must contain at most 120 Japanese and 200 English characters.",
       );
+  }
+  for (const [sceneId, reveal] of Object.entries(
+    treatment.sceneReveals ?? {},
+  )) {
+    if (!sceneIds.includes(sceneId))
+      throw new Error("A dissolve references an unavailable project scene.");
+    if (reveal.generatedImageId !== null && !reveal.generatedImageId)
+      throw new Error("Choose an illustration for the dissolve.");
   }
   if (treatment.layout !== undefined) {
     const error = layoutOverrideError(treatment.layout);

@@ -386,6 +386,7 @@ export function directApprovedChapter(
     return {
       id: w.id,
       image: w.image,
+      ...(w.reveal && { reveal: w.reveal }),
       framing: "follow",
       // The photo fills this box; template default, then the user's Film and photo layout.
       ...(template && {
