@@ -858,6 +858,10 @@
     }
   },
   "film": {
+    "missingReveal": "イラストが見つからないため、このシーンでは元の写真を再生します。",
+    "filmImage": "このFilmで使う画像",
+    "followImage": "Filmの既定設定を使う",
+    "dissolve": "イラスト{number}へ切り替わる",
     "loading": "動画を読み込み中…",
     "title": "動画",
     "subtitle": "写真を選んでチャプターにまとめ、ひとつの映像に。",

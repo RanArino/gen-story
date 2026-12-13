@@ -44,6 +44,15 @@ const draftSchema = z.object({
       z.object({ ja: z.string().max(120), en: z.string().max(200) }),
     )
     .optional(),
+  sceneReveals: z
+    .record(
+      z.string().min(1),
+      z.object({
+        generatedImageId: z.string().min(1).nullable(),
+        still: z.boolean().optional(),
+      }),
+    )
+    .optional(),
   layout: layoutSchema.optional(),
   sceneLayouts: z.record(z.string().min(1), layoutSchema).optional(),
   chapters: z.array(

@@ -77,6 +77,8 @@ type Prepared = {
     blocked: string | null;
   }[];
   inputDigests: Record<string, string>;
+  /** Scenes whose chosen illustration is unavailable; they render as the original only. */
+  skippedReveals: string[];
 };
 type ResolvedImage = {
   sceneId: string;
@@ -84,6 +86,11 @@ type ResolvedImage = {
   key: string;
   asset: string;
   sha256: string;
+  /** Present when the scene dissolves from its original photo into an illustration. */
+  reveal?: {
+    from: { asset: string; sha256: string };
+    to: { asset: string; sha256: string };
+  };
 };
 const APPROVAL_REQUIRED =
   "Approve the AI direction for this Chapter before rendering.";
@@ -223,7 +230,8 @@ export class FilmService {
   async get(projectId: string): Promise<FilmTreatment> {
     const stored = await this.repository.get(projectId);
     if (!stored) return this.defaultTreatment(projectId);
-    if (!stored.sceneCaptions && !stored.sceneLayouts) return stored;
+    if (!stored.sceneCaptions && !stored.sceneLayouts && !stored.sceneReveals)
+      return stored;
     const sceneIds = new Set(
       (await this.scenes(projectId)).map((scene) => scene.id),
     );
@@ -241,6 +249,9 @@ export class FilmService {
       }),
       ...(stored.sceneLayouts && {
         sceneLayouts: present(stored.sceneLayouts),
+      }),
+      ...(stored.sceneReveals && {
+        sceneReveals: present(stored.sceneReveals),
       }),
     };
   }
@@ -300,40 +311,21 @@ export class FilmService {
   private async resolveImages(
     treatment: FilmTreatment,
     scenes: Scene[],
-  ): Promise<{ images: ResolvedImage[]; media: MediaLockEntry[] }> {
+  ): Promise<{
+    images: ResolvedImage[];
+    media: MediaLockEntry[];
+    /** Scenes whose chosen illustration is gone; they play their original instead. */
+    skippedReveals: string[];
+  }> {
     const paths = this.runtime(treatment.projectId);
     const media: MediaLockEntry[] = [];
     const images: ResolvedImage[] = [];
+    const skippedReveals: string[] = [];
     const used = new Set(
       treatment.chapters.flatMap((c) => c.scenes.map((s) => s.sceneId)),
     );
-    for (const scene of scenes.filter((s) => used.has(s.id))) {
-      let key: string | undefined;
-      if (scene.adoptedGeneratedImageId) {
-        const image = await this.deps.generatedImages.findById(
-          scene.adoptedGeneratedImageId,
-        );
-        if (image && image.sceneId === scene.id) key = image.storageKey;
-      } else {
-        const primary = scene.photoAssets.find((p) => p.role === "primary");
-        const photo = primary
-          ? await this.deps.photoAssets.findById(primary.photoAssetId)
-          : null;
-        if (
-          photo &&
-          photo.projectId === treatment.projectId &&
-          photo.deletedAt === null
-        )
-          key = photo.storageKey;
-      }
-      if (!key)
-        throw new Error(`Choose an available image for “${scene.title}”.`);
-      const bytes = await this.deps.objectStorage.getObject(key);
-      if (!bytes)
-        throw new Error(
-          `The image for “${scene.title}” is missing. Choose another image.`,
-        );
-      // Normalize orientation and format before locking immutable rendering inputs.
+    // Normalize orientation and format before locking immutable rendering inputs.
+    const lock = async (bytes: Uint8Array) => {
       const { data, info } = await sharp(bytes)
         .rotate()
         .png()
@@ -349,15 +341,69 @@ export class FilmService {
         widthPx: info.width,
         heightPx: info.height,
       });
-      images.push({
+      return { asset, sha256: hash };
+    };
+    const originalKey = async (scene: Scene) => {
+      const primary = scene.photoAssets.find((p) => p.role === "primary");
+      const photo = primary
+        ? await this.deps.photoAssets.findById(primary.photoAssetId)
+        : null;
+      return photo &&
+        photo.projectId === treatment.projectId &&
+        photo.deletedAt === null
+        ? photo.storageKey
+        : undefined;
+    };
+    for (const scene of scenes.filter((s) => used.has(s.id))) {
+      let key: string | undefined;
+      const choice = treatment.sceneReveals?.[scene.id];
+      const stillId = choice
+        ? choice.still
+          ? choice.generatedImageId
+          : null
+        : scene.adoptedGeneratedImageId;
+      if (stillId) {
+        const image = await this.deps.generatedImages.findById(stillId);
+        if (
+          image &&
+          image.projectId === treatment.projectId &&
+          image.sceneId === scene.id
+        )
+          key = image.storageKey;
+      }
+      key ??= await originalKey(scene);
+      if (!key)
+        throw new Error(`Choose an available image for “${scene.title}”.`);
+      const bytes = await this.deps.objectStorage.getObject(key);
+      if (!bytes)
+        throw new Error(
+          `The image for “${scene.title}” is missing. Choose another image.`,
+        );
+      const locked = await lock(bytes);
+      const resolved: ResolvedImage = {
         sceneId: scene.id,
         title: scene.title,
         key,
-        asset,
-        sha256: hash,
-      });
+        ...locked,
+      };
+      // A dissolve needs both the original photo and the chosen illustration; otherwise the
+      // scene keeps playing the image it would show without a dissolve.
+      if (choice?.generatedImageId && !choice.still) {
+        const illustration = await this.deps.generatedImages.findById(
+          choice.generatedImageId,
+        );
+        const to =
+          illustration &&
+          illustration.sceneId === scene.id &&
+          illustration.projectId === treatment.projectId
+            ? await this.deps.objectStorage.getObject(illustration.storageKey)
+            : null;
+        if (to) resolved.reveal = { from: locked, to: await lock(to) };
+        else skippedReveals.push(scene.id);
+      }
+      images.push(resolved);
     }
-    return { images, media };
+    return { images, media, skippedReveals };
   }
   /** What an AI direction was made for: exact images, their order, and the output size. */
   private directionInputDigest(
@@ -385,7 +431,10 @@ export class FilmService {
       scenes.map((s) => s.id),
     );
     const paths = this.runtime(treatment.projectId);
-    const { images, media } = await this.resolveImages(treatment, scenes);
+    const { images, media, skippedReveals } = await this.resolveImages(
+      treatment,
+      scenes,
+    );
     const story = images.map((image) => {
       // A missing entry means the Storyboard title as the Japanese line.
       const lines = subtitleLines(
@@ -394,7 +443,9 @@ export class FilmService {
       );
       return {
         id: image.sceneId,
-        asset: image.asset,
+        // A dissolve always starts from the original photo, whatever the Storyboard adopted.
+        asset: image.reveal?.from.asset ?? image.asset,
+        ...(image.reveal && { reveal: { asset: image.reveal.to.asset } }),
         caption: lines.text,
         subtitle: lines.sub,
         source: image.key,
@@ -450,6 +501,7 @@ export class FilmService {
       input: timing.input,
       compiled,
       timing: chapters,
+      skippedReveals,
       inputDigests: Object.fromEntries(
         treatment.chapters.map((c) => [
           c.id,
@@ -764,9 +816,11 @@ export class FilmService {
     let currentAssemblyFingerprint: string | null = null;
     let preflight: FilmDetailDto["preflight"];
     let inputDigests: Record<string, string> | undefined;
+    let unavailableReveals: string[] = [];
     try {
       const prepared = await this.prepare(treatment, subtitles);
       inputDigests = prepared.inputDigests;
+      unavailableReveals = prepared.skippedReveals;
       currentAssemblyFingerprint = prepared.timing.some((c) => c.blocked)
         ? null
         : this.assemblyFingerprint(treatment, prepared);
@@ -798,6 +852,7 @@ export class FilmService {
       jobs,
       currentAssemblyFingerprint,
       preflight,
+      unavailableReveals,
       ...(await this.directionState(treatment, inputDigests)),
     };
   }

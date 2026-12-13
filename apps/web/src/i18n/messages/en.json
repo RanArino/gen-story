@@ -858,6 +858,10 @@
     }
   },
   "film": {
+    "missingReveal": "The illustration is unavailable. This scene plays the original photo.",
+    "filmImage": "Image in this Film",
+    "followImage": "Use Film default",
+    "dissolve": "Dissolve to illustration {number}",
     "loading": "Loading film…",
     "title": "Film",
     "subtitle": "Select photos, group them into Chapters, then make your film.",

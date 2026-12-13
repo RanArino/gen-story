@@ -24,6 +24,11 @@ export interface FilmChapter {
   scenes: { sceneId: string; durationMs?: number }[];
 }
 export interface FilmTreatment {
+  /** Per-scene original-to-illustration dissolve. Never changes the Storyboard adoption. */
+  sceneReveals?: Record<
+    string,
+    { generatedImageId: string | null; still?: boolean }
+  >;
   projectId: string;
   revision: number;
   title: string;
@@ -239,4 +244,6 @@ export interface FilmDetailDto {
   directions: FilmDirectionDto[];
   /** Current photos/order/size digest per Chapter; a direction with another digest is stale. */
   directionInputDigests: Record<string, string>;
+  /** Scenes whose chosen illustration is missing; they play and render as the original. */
+  unavailableReveals?: string[];
 }

@@ -205,6 +205,7 @@ export {
   selectChangeProposalChoiceOption,
 } from "./change-proposal";
 export {
+  sceneRevealWindow,
   FILM_ASPECTS,
   FILM_SUBTITLE_MODES,
   MIN_TIMED_PHOTO_MS,

@@ -2,6 +2,7 @@
 import {
   clamp01,
   smooth,
+  sceneLayers,
   curve,
   camAt,
   frameForImage,
@@ -385,22 +386,65 @@ function drawPaperCards(ctx, data, t, W, H, image, paper, omit, aliases) {
             ? 1 - smooth((nextProgress - 0.8) / 0.2)
             : 1 - smooth((t - scene.t1 + scene.fadeOut) / scene.fadeOut));
     if (opacity <= 0.001) continue;
-    const asset = data.assets[scene.image];
-    const source = image(asset.asset);
-    if (!source) throw new Error("Missing cinematic source " + asset.asset);
-    const camera = camAt(scene, data.reducedMotion ? scene.t0 : t);
-    if (scene.frame) {
-      const card = paperCardBox(W, H, scene.frame.photo, i);
-      const fill = frameForImage(
-        card.width,
-        card.height,
+    for (const layer of sceneLayers(scene, t)) {
+      const asset = data.assets[layer.image];
+      const source = image(asset.asset);
+      if (!source) throw new Error("Missing cinematic source " + asset.asset);
+      const camera = camAt(scene, data.reducedMotion ? scene.t0 : t);
+      if (scene.frame) {
+        const card = paperCardBox(W, H, scene.frame.photo, i);
+        const fill = frameForImage(
+          card.width,
+          card.height,
+          camera,
+          asset.widthPx,
+          asset.heightPx,
+        );
+        const offset = data.reducedMotion
+          ? 0
+          : W * 1.08 * (1 - smooth(progress));
+        ctx.save();
+        ctx.globalAlpha = opacity * layer.alpha;
+        ctx.translate(card.x + offset, card.y);
+        ctx.rotate(card.rotation);
+        ctx.shadowColor = "rgba(51,37,25,0.42)";
+        ctx.shadowBlur = card.border * 1.55;
+        ctx.shadowOffsetY = card.border * 0.45;
+        ctx.fillStyle = "#fff9ee";
+        ctx.fillRect(
+          -card.outerWidth / 2,
+          -card.outerHeight / 2,
+          card.outerWidth,
+          card.outerHeight,
+        );
+        ctx.shadowColor = "transparent";
+        ctx.beginPath();
+        ctx.rect(-card.width / 2, -card.height / 2, card.width, card.height);
+        ctx.clip();
+        ctx.drawImage(
+          source,
+          -card.width / 2 + fill.left,
+          -card.height / 2 + fill.top,
+          fill.width,
+          fill.height,
+        );
+        ctx.restore();
+        continue;
+      }
+      const card = paperCardFrame(
+        W,
+        H,
         camera,
         asset.widthPx,
         asset.heightPx,
+        i,
+        notes
+          ? noteInput(ctx, cardCaption(data, i), noteFace(data, aliases))
+          : null,
       );
       const offset = data.reducedMotion ? 0 : W * 1.08 * (1 - smooth(progress));
       ctx.save();
-      ctx.globalAlpha = opacity;
+      ctx.globalAlpha = opacity * layer.alpha;
       ctx.translate(card.x + offset, card.y);
       ctx.rotate(card.rotation);
       ctx.shadowColor = "rgba(51,37,25,0.42)";
@@ -408,60 +452,21 @@ function drawPaperCards(ctx, data, t, W, H, image, paper, omit, aliases) {
       ctx.shadowOffsetY = card.border * 0.45;
       ctx.fillStyle = "#fff9ee";
       ctx.fillRect(
-        -card.outerWidth / 2,
-        -card.outerHeight / 2,
-        card.outerWidth,
-        card.outerHeight,
+        -card.width / 2 - card.border,
+        -card.height / 2 - card.border,
+        card.width + card.border * 2,
+        card.height + card.border * 2,
       );
       ctx.shadowColor = "transparent";
-      ctx.beginPath();
-      ctx.rect(-card.width / 2, -card.height / 2, card.width, card.height);
-      ctx.clip();
       ctx.drawImage(
         source,
-        -card.width / 2 + fill.left,
-        -card.height / 2 + fill.top,
-        fill.width,
-        fill.height,
+        -card.width / 2,
+        -card.height / 2,
+        card.width,
+        card.height,
       );
       ctx.restore();
-      continue;
     }
-    const card = paperCardFrame(
-      W,
-      H,
-      camera,
-      asset.widthPx,
-      asset.heightPx,
-      i,
-      notes
-        ? noteInput(ctx, cardCaption(data, i), noteFace(data, aliases))
-        : null,
-    );
-    const offset = data.reducedMotion ? 0 : W * 1.08 * (1 - smooth(progress));
-    ctx.save();
-    ctx.globalAlpha = opacity;
-    ctx.translate(card.x + offset, card.y);
-    ctx.rotate(card.rotation);
-    ctx.shadowColor = "rgba(51,37,25,0.42)";
-    ctx.shadowBlur = card.border * 1.55;
-    ctx.shadowOffsetY = card.border * 0.45;
-    ctx.fillStyle = "#fff9ee";
-    ctx.fillRect(
-      -card.width / 2 - card.border,
-      -card.height / 2 - card.border,
-      card.width + card.border * 2,
-      card.height + card.border * 2,
-    );
-    ctx.shadowColor = "transparent";
-    ctx.drawImage(
-      source,
-      -card.width / 2,
-      -card.height / 2,
-      card.width,
-      card.height,
-    );
-    ctx.restore();
   }
 }
 
@@ -517,19 +522,74 @@ export function drawCinematic(
           ? 0
           : Math.sin(t * 0.37 + scene.t0) * 0.0025,
         dy = data.reducedMotion ? 0 : Math.cos(t * 0.29 + scene.t0) * 0.002;
-      const asset = data.assets[scene.image];
-      if (scene.frame) {
-        const box = photoBox(W, H, scene.frame.photo);
+      for (const layer of sceneLayers(scene, t)) {
+        const asset = data.assets[layer.image];
+        if (scene.frame) {
+          const box = photoBox(W, H, scene.frame.photo);
+          const source = image(asset.asset);
+          if (!source)
+            throw new Error("Missing cinematic source " + asset.asset);
+          ctx.save();
+          ctx.globalAlpha = opacity * layer.alpha;
+          if (
+            box.left > 0.5 ||
+            box.top > 0.5 ||
+            box.left + box.width < W - 0.5 ||
+            box.top + box.height < H - 0.5
+          ) {
+            const background = frameForImage(
+              W,
+              H,
+              { fx: 0.5, fy: 0.5, z: 1.1 },
+              asset.widthPx,
+              asset.heightPx,
+            );
+            ctx.save();
+            ctx.filter = `blur(${(24 * H) / 1080}px) brightness(0.4)`;
+            ctx.drawImage(
+              source,
+              background.left,
+              background.top,
+              background.width,
+              background.height,
+            );
+            ctx.restore();
+          }
+          const fill = frameForImage(
+            box.width,
+            box.height,
+            { fx: c.fx + dx, fy: c.fy + dy, z: c.z },
+            asset.widthPx,
+            asset.heightPx,
+          );
+          ctx.beginPath();
+          ctx.rect(box.left, box.top, box.width, box.height);
+          ctx.clip();
+          ctx.drawImage(
+            source,
+            box.left + fill.left,
+            box.top +
+              fill.top +
+              bobAt(data.steps, t, scene.bob, data.reducedMotion) * (H / 900),
+            fill.width,
+            fill.height,
+          );
+          ctx.restore();
+          continue;
+        }
+        const f = frameForImage(
+          W,
+          H,
+          { fx: c.fx + dx, fy: c.fy + dy, z: c.z },
+          asset.widthPx,
+          asset.heightPx,
+          scene.framing,
+        );
         const source = image(asset.asset);
         if (!source) throw new Error("Missing cinematic source " + asset.asset);
         ctx.save();
-        ctx.globalAlpha = opacity;
-        if (
-          box.left > 0.5 ||
-          box.top > 0.5 ||
-          box.left + box.width < W - 0.5 ||
-          box.top + box.height < H - 0.5
-        ) {
+        ctx.globalAlpha = opacity * layer.alpha;
+        if (scene.framing === "contain" || scene.framing === "follow") {
           const background = frameForImage(
             W,
             H,
@@ -548,67 +608,16 @@ export function drawCinematic(
           );
           ctx.restore();
         }
-        const fill = frameForImage(
-          box.width,
-          box.height,
-          { fx: c.fx + dx, fy: c.fy + dy, z: c.z },
-          asset.widthPx,
-          asset.heightPx,
-        );
-        ctx.beginPath();
-        ctx.rect(box.left, box.top, box.width, box.height);
-        ctx.clip();
         ctx.drawImage(
           source,
-          box.left + fill.left,
-          box.top +
-            fill.top +
+          f.left,
+          f.top +
             bobAt(data.steps, t, scene.bob, data.reducedMotion) * (H / 900),
-          fill.width,
-          fill.height,
-        );
-        ctx.restore();
-        continue;
-      }
-      const f = frameForImage(
-        W,
-        H,
-        { fx: c.fx + dx, fy: c.fy + dy, z: c.z },
-        asset.widthPx,
-        asset.heightPx,
-        scene.framing,
-      );
-      const source = image(asset.asset);
-      if (!source) throw new Error("Missing cinematic source " + asset.asset);
-      ctx.save();
-      ctx.globalAlpha = opacity;
-      if (scene.framing === "contain" || scene.framing === "follow") {
-        const background = frameForImage(
-          W,
-          H,
-          { fx: 0.5, fy: 0.5, z: 1.1 },
-          asset.widthPx,
-          asset.heightPx,
-        );
-        ctx.save();
-        ctx.filter = `blur(${(24 * H) / 1080}px) brightness(0.4)`;
-        ctx.drawImage(
-          source,
-          background.left,
-          background.top,
-          background.width,
-          background.height,
+          f.width,
+          f.height,
         );
         ctx.restore();
       }
-      ctx.drawImage(
-        source,
-        f.left,
-        f.top + bobAt(data.steps, t, scene.bob, data.reducedMotion) * (H / 900),
-        f.width,
-        f.height,
-      );
-      ctx.restore();
     }
   saved.fx.render(t);
   saved.fx.compose(ctx, W, H, t);

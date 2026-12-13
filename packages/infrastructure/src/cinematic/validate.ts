@@ -46,6 +46,14 @@ export function validateDirection(
       scene.t1 > d.duration
     )
       invalid("Invalid scene identity, media reference or window");
+    if (
+      scene.reveal &&
+      (!Object.hasOwn(d.assets, scene.reveal.image) ||
+        scene.reveal.t0 < scene.t0 ||
+        scene.reveal.t1 <= scene.reveal.t0 ||
+        scene.reveal.t1 > scene.t1)
+    )
+      invalid("Invalid dissolve media reference or window");
     if (scene.fadeIn + scene.fadeOut > scene.t1 - scene.t0)
       invalid("Scene fades exceed its window");
     if (
