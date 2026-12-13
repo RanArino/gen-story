@@ -17,6 +17,7 @@ import {
 import { storageKeyToUrl } from "../../lib/image-url";
 import { AppShell } from "../AppShell";
 import { ErrorAlert } from "../ErrorAlert";
+import { PhotoPreview } from "./PhotoPreview";
 import styles from "./PhotosPage.module.css";
 
 type UsageValue = PhotoUsage;
@@ -31,6 +32,7 @@ export function PhotosPage({ projectId }: { projectId: string }) {
   const [photos, setPhotos] = useState<PhotoAssetDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<PhotoAssetDto[] | null>(null);
   const [uploading, setUploading] = useState<string[]>([]);
   const [tab, setTab] = useState<"upload" | "manage">("upload");
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -202,6 +204,10 @@ export function PhotosPage({ projectId }: { projectId: string }) {
     }
   }
 
+  const candidates = activePhotos.filter(
+    (photo) => photo.usage === "candidate",
+  );
+
   return (
     <AppShell projectId={projectId}>
       <div className="screen-header">
@@ -209,6 +215,19 @@ export function PhotosPage({ projectId }: { projectId: string }) {
         <p>{t("subtitle")}</p>
       </div>
 
+      {preview && (
+        <PhotoPreview photos={preview} onClose={() => setPreview(null)} />
+      )}
+      {candidates.length > 0 && (
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={uploading.length > 0}
+          onClick={() => setPreview(candidates)}
+        >
+          {t("preview.play")}
+        </button>
+      )}
       <div className={styles.tabs}>
         <button
           className={`${styles.tab} ${tab === "upload" ? styles.tabActive : ""}`}

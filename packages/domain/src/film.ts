@@ -70,6 +70,8 @@ export interface FilmSceneReveal {
 export interface FilmTreatment {
   /** Per-scene original-to-illustration dissolve. Never changes the Storyboard adoption. */
   sceneReveals?: Record<string, FilmSceneReveal>;
+  /** Original-photo template playback. Absent on existing AI-directed films. */
+  originalPhotoCut?: boolean;
   projectId: string;
   revision: number;
   title: string;

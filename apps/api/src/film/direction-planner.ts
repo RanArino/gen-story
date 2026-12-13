@@ -219,6 +219,7 @@ ${sounds.map((sound) => `- ${sound}: ${soundNotes[sound]}`).join("\n")}
 
 Music for each Chapter: mood (a few words), key (${(bounds?.musicKeys ?? FILM_MUSIC_KEYS).join(", ")}), mode, melody density, arc (${(bounds?.musicArcs ?? FILM_MUSIC_ARCS).join(", ")}) and fromPrevious (how it relates to the previous Chapter's music). ${template?.fixed ? `The ${template.name.en} template supplies tempo and instruments.` : "Include tempoBpm 50–140 and instruments (pad, koto-pluck, low-swell)."} Each Chapter should feel distinct while belonging to one film.
 
+Use names and relationships only when explicitly supplied by the creator. Leave locked blank captions empty.
 Words: chapterName is a short evocative title (at most 20 characters) grounded in the Chapter's photos, written in the language of the film title. captions.ja is natural Japanese (aim for at most 30 characters, hard limit 120) and captions.en is a natural English line with the same meaning (aim for at most 70 characters, hard limit 200). Captions should add feeling or story, not merely describe the picture. observation, reason, nameReason and mood are short explanations for the user, in the language of the film title.
 Respect every LOCKED or KEEP value exactly.`;
 }

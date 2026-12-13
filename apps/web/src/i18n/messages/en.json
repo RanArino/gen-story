@@ -71,6 +71,17 @@
       "private": "Private to this project.",
       "save": "Save memory"
     },
+    "preview": {
+      "saveFilm": "Save as Film",
+      "openExisting": "Open existing Film",
+      "existing": "This project already has a saved Film. Your edit is preserved.",
+      "play": "Play these photos",
+      "title": "Photo preview",
+      "pause": "Pause",
+      "resume": "Resume",
+      "replay": "Replay",
+      "failed": "Could not load {name}."
+    },
     "title": "Photos",
     "subtitle": "Upload and manage the photos for this project",
     "uploadButton": "Upload photos",
@@ -862,6 +873,8 @@
     "filmImage": "Image in this Film",
     "followImage": "Use Film default",
     "dissolve": "Dissolve to illustration {number}",
+    "originalMode": "Original photos with template direction",
+    "originalSwitchHint": "Turn off original-photo mode in Video settings to use AI direction.",
     "loading": "Loading film…",
     "title": "Film",
     "subtitle": "Select photos, group them into Chapters, then make your film.",

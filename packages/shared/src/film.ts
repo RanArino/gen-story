@@ -29,6 +29,8 @@ export interface FilmTreatment {
     string,
     { generatedImageId: string | null; still?: boolean }
   >;
+  /** Original-photo template playback. Absent on existing AI-directed films. */
+  originalPhotoCut?: boolean;
   projectId: string;
   revision: number;
   title: string;

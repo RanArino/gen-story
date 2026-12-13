@@ -1144,6 +1144,14 @@ export async function compactAgentChatSession(
   );
 }
 
+export function saveFirstCut(projectId: string, photoIds: string[]) {
+  return request<{ status: "created" | "existing" }>(
+    "POST",
+    `/api/projects/${projectId}/film/first-cut`,
+    { photoIds },
+  );
+}
+
 export async function getFilm(
   projectId: string,
   subtitles: import("@gen-story/shared").FilmSubtitleMode = "both",

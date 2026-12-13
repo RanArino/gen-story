@@ -287,6 +287,10 @@ export function directionLocks(
       p.content!.scenes.some(
         (s) =>
           s.sceneId === sceneId &&
+          !(
+            p.base?.captions[sceneId]?.ja === caption.ja &&
+            p.base?.captions[sceneId]?.en === caption.en
+          ) &&
           s.captions.ja === caption.ja &&
           s.captions.en === caption.en,
       ),

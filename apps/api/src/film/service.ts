@@ -31,6 +31,7 @@ import {
   type FilmDirectionResolution,
   normalizeSceneCaptions,
   subtitleLines,
+  type FilmSceneCaption,
   validateFilm,
   type FilmJob,
   type FilmSubtitleMode,
@@ -61,14 +62,39 @@ import {
 } from "@gen-story/infrastructure/film";
 import { SqliteFilmRepository } from "./repository";
 
+function originalPhotoDirection(
+  chapter: FilmTreatment["chapters"][number],
+): Parameters<typeof directApprovedChapter>[3] {
+  return {
+    music: {
+      tempoBpm: 72,
+      key: "C",
+      mode: "major",
+      instruments: ["pad"],
+      melody: "sparse",
+      arc: "steady",
+      fromPrevious: "continue",
+    },
+    scenes: chapter.scenes.map(({ sceneId }) => ({
+      sceneId,
+      camera: { move: "hold", focus: { x: 0.5, y: 0.5 }, speed: 0 },
+      effects: { rays: 0, motes: 0, leaves: 0, warmth: 0 },
+      footsteps: "none",
+      ambience: { wind: 0, stream: 0 },
+      sounds: [],
+    })),
+  };
+}
+
 type PreparedChapter = ReturnType<typeof directApprovedChapter> & {
+  directionSource?: "original-photo-template";
   timingPlan: ResolvedRenderPlan;
   backgroundMusic?: boolean;
   proposal: ResolvedRenderPlan["timing"]["proposal"];
 };
 type Prepared = {
   input: ReturnType<typeof compileFilm>["input"];
-  /** Chapters with a current approved AI direction, ready to render. */
+  /** Chapters with a resolved local template or an approved AI direction, ready to render. */
   compiled: PreparedChapter[];
   /** Every Chapter's timing, including Chapters still waiting for approval. */
   timing: {
@@ -227,14 +253,31 @@ export class FilmService {
       chapters: [],
     };
   }
+  /** Photo notes the creator chose as captions, verbatim as the Japanese line. */
+  private async memoryCaptions(
+    projectId: string,
+    scenes: Scene[],
+  ): Promise<Record<string, FilmSceneCaption>> {
+    const captions: Record<string, FilmSceneCaption> = {};
+    const photos = new Map(
+      (await this.deps.photoAssets.findByProjectId(projectId))
+        .filter((photo) => !photo.deletedAt && photo.noteUse === "caption")
+        .map((photo) => [photo.id, photo.notes ?? ""]),
+    );
+    for (const scene of scenes) {
+      const primary = scene.photoAssets.find((p) => p.role === "primary");
+      const note = primary && photos.get(primary.photoAssetId);
+      if (note !== undefined) captions[scene.id] = { ja: note, en: "" };
+    }
+    return captions;
+  }
   async get(projectId: string): Promise<FilmTreatment> {
     const stored = await this.repository.get(projectId);
     if (!stored) return this.defaultTreatment(projectId);
     if (!stored.sceneCaptions && !stored.sceneLayouts && !stored.sceneReveals)
       return stored;
-    const sceneIds = new Set(
-      (await this.scenes(projectId)).map((scene) => scene.id),
-    );
+    const scenes = await this.scenes(projectId);
+    const sceneIds = new Set(scenes.map((scene) => scene.id));
     // Captions and per-photo layouts of deleted scenes are dropped.
     const present = <T>(entries: Record<string, T>) =>
       Object.fromEntries(
@@ -242,10 +285,9 @@ export class FilmService {
       );
     return {
       ...stored,
+      // A caption the creator saved here, even a blank one, wins over a memory.
       ...(stored.sceneCaptions && {
-        sceneCaptions: present(
-          normalizeSceneCaptions(stored.sceneCaptions) ?? {},
-        ),
+        sceneCaptions: present(normalizeSceneCaptions(stored.sceneCaptions)!),
       }),
       ...(stored.sceneLayouts && {
         sceneLayouts: present(stored.sceneLayouts),
@@ -258,10 +300,20 @@ export class FilmService {
   async save(treatment: FilmTreatment, expectedRevision: number) {
     if (!(await this.canSelectTemplate(treatment.projectId, treatment.recipe)))
       throw new InvalidFilmTemplateError();
+    const scenes = await this.scenes(treatment.projectId);
+    const memory =
+      expectedRevision === 0
+        ? await this.memoryCaptions(treatment.projectId, scenes)
+        : {};
     return saveFilmTreatment(
       this.repository,
-      treatment,
-      (await this.scenes(treatment.projectId)).map((s) => s.id),
+      Object.keys(memory).length
+        ? {
+            ...treatment,
+            sceneCaptions: { ...memory, ...treatment.sceneCaptions },
+          }
+        : treatment,
+      scenes.map((s) => s.id),
       expectedRevision,
     );
   }
@@ -361,7 +413,9 @@ export class FilmService {
         ? choice.still
           ? choice.generatedImageId
           : null
-        : scene.adoptedGeneratedImageId;
+        : treatment.originalPhotoCut
+          ? null
+          : scene.adoptedGeneratedImageId;
       if (stillId) {
         const image = await this.deps.generatedImages.findById(stillId);
         if (
@@ -472,20 +526,32 @@ export class FilmService {
         chapter.id,
         this.directionInputDigest(treatment, chapter.id, images),
       );
-      if (approved) {
+      const direction = treatment.originalPhotoCut
+        ? originalPhotoDirection(chapter)
+        : approved?.content;
+      if (direction) {
         const directed = directApprovedChapter(
           input,
           chapter,
           c.plan,
-          approved.content!,
+          direction,
           template,
         );
         const backgroundMusic = treatment.backgroundMusic !== false;
         compiled.push({
           ...directed,
-          fingerprint: backgroundMusic
-            ? directed.fingerprint
-            : digestOf({ chapter: directed.fingerprint, backgroundMusic }),
+          ...(treatment.originalPhotoCut && {
+            directionSource: "original-photo-template" as const,
+          }),
+          fingerprint: treatment.originalPhotoCut
+            ? digestOf({
+                originalPhotoCut: 1,
+                chapter: directed.fingerprint,
+                backgroundMusic,
+              })
+            : backgroundMusic
+              ? directed.fingerprint
+              : digestOf({ chapter: directed.fingerprint, backgroundMusic }),
           timingPlan: c.plan,
           proposal: c.proposal,
           backgroundMusic,
@@ -494,7 +560,7 @@ export class FilmService {
       return {
         chapterId: chapter.id,
         proposal: c.proposal,
-        blocked: approved ? null : APPROVAL_REQUIRED,
+        blocked: direction ? null : APPROVAL_REQUIRED,
       };
     });
     return {
@@ -557,6 +623,10 @@ export class FilmService {
     },
   ): Promise<FilmDirectionProposal[]> {
     const treatment = await this.get(projectId);
+    if (treatment.originalPhotoCut)
+      throw new Error(
+        "Turn off original-photo mode before requesting AI direction.",
+      );
     if (treatment.revision === 0)
       throw new Error("Save the Film before asking the AI for direction.");
     const targets =
