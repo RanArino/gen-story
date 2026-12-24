@@ -1232,3 +1232,60 @@ export function filmArtifactUrl(
 ): string {
   return `${apiBase()}/api/projects/${projectId}/film/artifacts/${jobId}${download ? "?download=1" : ""}`;
 }
+
+// ── Motion ────────────────────────────────────────────────────────────────────
+
+type MotionPiece = import("@gen-story/shared").MotionPieceDto;
+const motionBase = (projectId: string) => `/api/projects/${projectId}/motion`;
+
+/** Motion DTOs carry paths on the API server. */
+export function apiUrl(path: string): string {
+  return `${apiBase()}${path}`;
+}
+export async function getMotionStudio(
+  projectId: string,
+): Promise<import("@gen-story/shared").MotionStudioDto> {
+  return request("GET", motionBase(projectId));
+}
+export async function createMotion(
+  projectId: string,
+  input: {
+    start: MotionPiece["start"];
+    from: string | null;
+    photoIds: string[];
+    line: string;
+  },
+): Promise<MotionPiece> {
+  return request("POST", motionBase(projectId), input);
+}
+export async function approveMotion(
+  projectId: string,
+  pieceId: string,
+  existing: Record<string, string>,
+): Promise<MotionPiece> {
+  return request("POST", `${motionBase(projectId)}/${pieceId}/approve`, {
+    existing,
+  });
+}
+export async function reviseMotion(
+  projectId: string,
+  pieceId: string,
+  change: string,
+): Promise<MotionPiece> {
+  return request("POST", `${motionBase(projectId)}/${pieceId}/revise`, {
+    request: change,
+  });
+}
+export async function controlMotion(
+  projectId: string,
+  pieceId: string,
+  action: "retry" | "cancel" | "save",
+): Promise<unknown> {
+  return request("POST", `${motionBase(projectId)}/${pieceId}/${action}`);
+}
+export async function deleteMotion(
+  projectId: string,
+  pieceId: string,
+): Promise<unknown> {
+  return request("DELETE", `${motionBase(projectId)}/${pieceId}`);
+}
