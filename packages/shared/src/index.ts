@@ -550,3 +550,4 @@ export type {
   FilmDirectionContentDto,
   FilmSceneDirectionDto,
 } from "./film";
+export type * from "./motion";
