@@ -601,3 +601,17 @@ export const filmDirections = sqliteTable(
   },
   (table) => [index("film_directions_project_id_idx").on(table.projectId)],
 );
+
+// One motion film being made. The document is the domain MotionPiece.
+export const motionPieces = sqliteTable(
+  "motion_pieces",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id),
+    createdAt: text("created_at").notNull(),
+    document: text("document").notNull(),
+  },
+  (table) => [index("motion_pieces_project_id_idx").on(table.projectId)],
+);

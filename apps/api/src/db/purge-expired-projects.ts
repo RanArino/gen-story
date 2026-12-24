@@ -30,6 +30,7 @@ const projectChildren = [
   "film_jobs",
   "film_directions",
   "film_treatments",
+  "motion_pieces",
 ];
 
 export function purgeExpiredProjects(
@@ -77,6 +78,7 @@ export function purgeExpiredProjects(
             "generated/images/projects",
             "generated/character-sheets/projects",
             "films",
+            "motions",
           ]) {
             folders.push(join(uploads, prefix, id));
           }

@@ -66,6 +66,9 @@ it("retains recoverable projects and purges only an expired project's database a
           }),
         );
       }
+      client.sqlite
+        .prepare("INSERT INTO motion_pieces VALUES (?, ?, ?, '{}')")
+        .run(`piece-${id}`, id, cutoff);
       await repos.projects.softDelete(
         id,
         id === "expired" ? "2026-12-03" : "2026-12-05",
@@ -76,6 +79,7 @@ it("retains recoverable projects and purges only an expired project's database a
         join(root, "uploads", "legacy", id + ".jpg"),
         join(paths.film, digestOf(id).slice(7), "cache", "frame.jpg"),
         join(root, "uploads", "films", id, "result.mp4"),
+        join(root, "uploads", "motions", id, "piece", "film.mp4"),
         join(root, "uploads", "previews/projects", id, "preview.jpg"),
         join(
           paths.exports,
@@ -103,6 +107,9 @@ it("retains recoverable projects and purges only an expired project's database a
     expect(existsSync(shared)).toBe(true);
     expect(
       client.sqlite.prepare("SELECT project_id FROM film_treatments").all(),
+    ).toEqual([{ project_id: "restorable" }]);
+    expect(
+      client.sqlite.prepare("SELECT project_id FROM motion_pieces").all(),
     ).toEqual([{ project_id: "restorable" }]);
     expect(purgeExpiredProjects(client.sqlite, cutoff, paths, false)).toEqual(
       [],
