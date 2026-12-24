@@ -47,7 +47,11 @@ function guideFor(slug: string, m: Motion): string {
     .map((p) => `- ${p.values[0]![0]} s \`${p.name}\`: ${p.meaning}`);
   return `---
 name: ${slug}
-description: ${JSON.stringify(`${m.title}. ${m.feeling}. ${m.style}. ${m.motion}`)}
+description: ${JSON.stringify(
+    [m.title, m.feeling, m.style, m.motion]
+      .map((line) => line.replace(/[。.\s]+$/, ""))
+      .join("。"),
+  )}
 ---
 
 # ${m.title}

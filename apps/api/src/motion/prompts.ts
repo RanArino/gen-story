@@ -131,7 +131,7 @@ export function reviewPrompt(input: {
 }): string {
   const target = input.placementOnly
     ? `Only the placement can change. Return "params" with new values for what is wrong, or an empty list.\nCurrent params: ${JSON.stringify(input.motion.params)}`
-    : `Return the complete corrected motion in "motion", or null when nothing needs to change.\n\n${guide("ENGINE.md")}\n\nCurrent motion:\n${compact(input.motion)}`;
+    : `Return the complete corrected motion in "motion", or null when nothing needs to change. Keep "howToPlace" as instructions for the next photos, correct them if they no longer fit, and never write what was changed or checked.\n\n${guide("ENGINE.md")}\n\nCurrent motion:\n${compact(input.motion)}`;
   return `You are checking a short film from its real frames before anyone sees it.
 
 ${imageKey(input.images)}

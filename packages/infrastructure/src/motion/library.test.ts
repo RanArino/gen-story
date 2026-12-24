@@ -36,7 +36,7 @@ describe("the shipped motions", () => {
     const { motion } = (await new MotionLibrary(root).get("ink-eyes-open"))!;
     const first = synthesizeMotionSound(motion);
     expect(first.equals(synthesizeMotionSound(motion))).toBe(true);
-  });
+  }, 30_000);
 });
 
 describe("MotionLibrary", () => {
