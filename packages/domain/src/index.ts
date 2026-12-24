@@ -284,3 +284,27 @@ export type {
   FilmFrameLayout,
   FilmLayoutOverride,
 } from "./film-layout";
+export {
+  MOTION_LIMITS,
+  MOTION_PARAM_KINDS,
+  MOTION_SOUND_SHAPES,
+  MOTION_STROKE_ORDERS,
+  MOTION_VOICES,
+  applyPlacement,
+  isMotionPieceBusy,
+  motionCore,
+  motionProblems,
+  motionSize,
+} from "./motion";
+export type {
+  Motion,
+  MotionMap,
+  MotionParam,
+  MotionPicture,
+  MotionPiece,
+  MotionPieceState,
+  MotionPlacement,
+  MotionPlan,
+  MotionSound,
+  MotionStart,
+} from "./motion";
