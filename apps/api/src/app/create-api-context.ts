@@ -1,11 +1,16 @@
 import { loadFilmTemplateCatalog } from "@gen-story/infrastructure/film";
+import { MotionLibrary } from "@gen-story/infrastructure/motion";
 import { FilmService } from "../film/service";
 import { SqliteFilmRepository } from "../film/repository";
 import { SqliteFilmDirectionRepository } from "../film/direction-repository";
 import { AgentFilmDirectionPlanner } from "../film/direction-planner";
+import { runCodexImageGeneration } from "../agent-runtime/stateless/codex-image-generation";
+import { CliMotionAgent } from "../motion/agent";
+import { SqliteMotionPieceRepository } from "../motion/repository";
+import { MotionService } from "../motion/service";
 import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 import { GoogleGenAI } from "@google/genai";
 
@@ -93,6 +98,7 @@ export type TextVisionGenerationPorts = Pick<
 // route subscribes to it.
 export type ApiDependencies = ApplicationDependencies & {
   film?: FilmService;
+  motion?: MotionService;
   progressEvents: LocalProgressEvents;
   agentRuntime: ApiAgentRuntimeInfo;
   // MCP tool-call audit. Not an application port: the MCP layer records calls
@@ -344,6 +350,26 @@ export function createApiContext(
         ),
       },
       loadFilmTemplateCatalog(),
+    ),
+    motion: new MotionService(
+      { ...repos, objectStorage },
+      new SqliteMotionPieceRepository(client.db),
+      // Saved motions live beside the database: data/motions by default.
+      new MotionLibrary(resolve(dirname(client.sqlite.name), "motions")),
+      new CliMotionAgent(() => agentRuntime.selection),
+      // Drawings always come from the Codex login, also when Claude writes the motion.
+      (prompt, images, format) =>
+        runCodexImageGeneration({
+          prompt,
+          images,
+          size:
+            format === "portrait"
+              ? "1152x1536 (portrait 3:4)"
+              : "1536x1152 (landscape 4:3)",
+          quality: "high",
+          timeoutMs: 420_000,
+        }),
+      () => agentRuntime.selection !== "api",
     ),
     objectStorage,
     imagePreprocessing,

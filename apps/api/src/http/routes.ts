@@ -1,4 +1,5 @@
 import { registerFilmRoutes } from "../film/routes";
+import { registerMotionRoutes } from "../motion/routes";
 import { createReadStream, existsSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { resolve, sep } from "node:path";
@@ -302,6 +303,7 @@ async function confirmedTestRequestIds(
 export function buildRouter(deps: ApiDependencies): Router {
   const router = new Router();
   registerFilmRoutes(router, deps);
+  registerMotionRoutes(router, deps);
 
   // GET /api/me
   router.add("GET", "/api/me", async (_req, res) => {
