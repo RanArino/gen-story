@@ -30,4 +30,7 @@ film-making-idea/
 
 # Local Film render snapshots, verified media, and caches.
 /data/film/
+
+# Saved motions hold previews made from personal photos.
+/data/motions/
 /apps/web/test-results/
