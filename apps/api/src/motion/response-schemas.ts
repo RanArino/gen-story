@@ -1,0 +1,131 @@
+// Response shapes for the CLI runtimes. Both require closed objects with every field listed.
+import {
+  MOTION_PARAM_KINDS,
+  MOTION_SOUND_SHAPES,
+  MOTION_STROKE_ORDERS,
+  MOTION_VOICES,
+} from "@gen-story/domain";
+
+type Schema = Record<string, unknown>;
+const object = (properties: Record<string, Schema>): Schema => ({
+  type: "object",
+  properties,
+  required: Object.keys(properties),
+  additionalProperties: false,
+});
+const list = (items: Schema): Schema => ({ type: "array", items });
+const oneOf = (values: readonly string[]): Schema => ({
+  type: "string",
+  enum: values,
+});
+const orNull = (schema: Schema): Schema => ({
+  anyOf: [schema, { type: "null" }],
+});
+const text: Schema = { type: "string" };
+const number: Schema = { type: "number" };
+const integer: Schema = { type: "integer" };
+
+const picture = object({
+  name: text,
+  source: oneOf(["drawing", "photo"]),
+  photo: integer,
+  prompt: orNull(text),
+});
+const values = list(list(number));
+const summary = {
+  title: text,
+  feeling: text,
+  style: text,
+  motion: text,
+  sound: text,
+};
+const group = object({
+  area: orNull(text),
+  outside: { type: "boolean" },
+  from: text,
+  to: text,
+  radius: number,
+  length: number,
+  spacing: number,
+  seconds: number,
+  jitter: number,
+  dry: number,
+  order: oneOf(MOTION_STROKE_ORDERS),
+  point: orNull(text),
+  angle: orNull(number),
+});
+const map = object({
+  name: text,
+  kind: oneOf(["strokes", "rub", "wash"]),
+  picture: orNull(text),
+  seed: integer,
+  brush: orNull(list(object({ paths: text, from: text, dry: number }))),
+  groups: orNull(list(group)),
+  drops: orNull(text),
+  hold: orNull(number),
+  rough: orNull(number),
+  rows: orNull(number),
+  radius: orNull(number),
+  loops: orNull(number),
+});
+const sound = object({
+  voice: oneOf(MOTION_VOICES),
+  at: text,
+  offset: number,
+  seconds: number,
+  gain: number,
+  pan: number,
+  panTo: number,
+  pitch: number,
+  pitchTo: number,
+  notes: list(number),
+  attack: number,
+  rough: number,
+  rate: number,
+  echo: number,
+  shape: oneOf(MOTION_SOUND_SHAPES),
+  each: orNull(text),
+  repeat: integer,
+  over: number,
+  scatter: number,
+});
+const motion = object({
+  ...summary,
+  seconds: number,
+  pictures: list(picture),
+  params: list(
+    object({
+      name: text,
+      kind: oneOf(MOTION_PARAM_KINDS),
+      picture: orNull(text),
+      meaning: text,
+      values,
+    }),
+  ),
+  maps: list(map),
+  common: text,
+  passes: list(
+    object({ name: text, from: orNull(text), to: orNull(text), glsl: text }),
+  ),
+  sounds: list(sound),
+  howToPlace: text,
+});
+const placement = list(object({ name: text, values }));
+
+export const PLAN_SCHEMA = object({
+  slug: text,
+  ...summary,
+  pictures: list(picture),
+});
+export const COMPOSE_SCHEMA = motion;
+export const PLACE_SCHEMA = object({ params: placement });
+export const REVIEW_MOTION_SCHEMA = object({
+  good: { type: "boolean" },
+  remarks: text,
+  motion: orNull(motion),
+});
+export const REVIEW_PLACEMENT_SCHEMA = object({
+  good: { type: "boolean" },
+  remarks: text,
+  params: placement,
+});
