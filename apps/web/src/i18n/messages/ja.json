@@ -21,7 +21,8 @@
     "stepGenerate": "3 · 生成",
     "stepReview": "4 · 確認",
     "stepChat": "AI相談",
-    "stepFilm": "動画"
+    "stepFilm": "動画",
+    "stepMotion": "動き"
   },
   "projects": {
     "title": "プロジェクト",
@@ -1271,5 +1272,93 @@
       "history": "以前の書き出し（{count}件）",
       "play": "再生"
     }
+  },
+  "motion": {
+    "title": "動き",
+    "subtitle": "写真に合わせて、画風・動き・音をAIが考えて短いフィルムにします。気に入った動きは保存して、別の写真でも使えます。",
+    "loading": "読み込み中…",
+    "needsRuntime": "動きを作るには、設定のAI実行方法でClaudeかCodexを選んでください。",
+    "works": "作品",
+    "make": "作る",
+    "chooseStart": "1. 何から始めますか",
+    "startNew": "新しい動き",
+    "startNewHint": "写真を見て、まだ作っていない画風と動きをAIが考えます。",
+    "previewOf": "{title}の見本",
+    "noPreview": "この動きを一度使うと、ここに見本が出ます。",
+    "photoCount": "写真{count}枚",
+    "developedFrom": "「{title}」から発展",
+    "reuse": "この動きを使う",
+    "develop": "発展させる",
+    "choosePhotos": "2. 写真を選ぶ(1〜{max}枚、選んだ順に使います)",
+    "choosePhotosExact": "2. 写真を{count}枚選ぶ(選んだ順に使います)",
+    "newHint": "最後は、最後に選んだ写真そのもので終わることが多いです。",
+    "reuseHint": "「{title}」の動きと音はそのままに、目や灯りなどの位置だけを新しい写真で測り直します。",
+    "developHint": "「{title}」の一部を受け継ぎ、違う動きを新しく作ります。",
+    "noPhotos": "このプロジェクトには写真がありません。",
+    "addPhotos": "写真を追加",
+    "line": "3. ひとこと(任意)",
+    "linePlaceholder": "例: 目が合って、息が止まった",
+    "askPlan": "案を見る",
+    "askPlanHint": "この段階では画像を作りません。",
+    "waitForOther": "いま作っている作品が終わると始められます。",
+    "untitled": "案を考えています",
+    "state": {
+      "planning": "案を作成中",
+      "planned": "案の確認待ち",
+      "drawing": "絵を作成中",
+      "composing": "動きを作成中",
+      "rendering": "動画を書き出し中",
+      "ready": "完成",
+      "failed": "中断"
+    },
+    "madeBy": {
+      "reuse": "「{title}」を使用",
+      "develop": "「{title}」から発展"
+    },
+    "step": {
+      "planning": "案",
+      "drawing": "絵",
+      "composing": "動き",
+      "rendering": "書き出し"
+    },
+    "working": {
+      "read": "写真を見ています",
+      "draw": "絵を描いています(1枚に数分)",
+      "write": "動きと音を組み立てています(十数分かかることがあります)",
+      "check": "実際のコマを見て直しています",
+      "render": "動画を書き出しています"
+    },
+    "stop": "止める",
+    "stopping": "止めています。描いている途中の絵は、できあがりしだい残します。",
+    "plan": {
+      "feeling": "気持ち",
+      "style": "画風",
+      "motion": "動き",
+      "sound": "音"
+    },
+    "drawing": "絵{number}",
+    "fromPhoto": "元の写真",
+    "drawNew": "新しく描く",
+    "useExisting": "この写真の既存の絵を使う",
+    "approve": "{count, plural, =0 {この案で作る(新しい画像なし)} other {この案で作る(新しい画像 #枚)}}",
+    "anotherPlan": "別の案を見る",
+    "approveHint": "新しい画像はCodexの利用枠を使います。写真そのものは加工しません。",
+    "failed": "「{step}」で止まりました。できた絵は残っているので、続きから再開できます。",
+    "changeFailed": "変更できませんでした。元のフィルムはそのままです。",
+    "reason": "詳しい理由",
+    "remarks": "AIの見立て: {text}",
+    "change": "直してほしいところ",
+    "changePlaceholder": "例: 最後の写真をもう少し長く見せて",
+    "applyChange": "直してもらう",
+    "save": "この動きを保存",
+    "saved": "保存済み",
+    "continue": "続きから再開",
+    "download": "ダウンロード",
+    "delete": "削除",
+    "deleteTitle": "「{title}」を削除しますか",
+    "deleteText": "フィルムと、このために描いた絵を削除します。元には戻せません。",
+    "deleteSavedText": "このフィルムを削除します。保存した動きと見本は残ります。",
+    "keep": "残す",
+    "imagesMade": "この作品で作った画像: {count}枚"
   }
 }
