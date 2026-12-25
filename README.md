@@ -264,10 +264,12 @@ Open **Motion** in a project. It needs the Codex or Claude runtime in Settings, 
 
 A film has one motion: one drawing style, one timing, one palette and one set of sounds, repeated for every photo. Each photo grows out of the one before it. The AI looks at each photo and decides only where the motion works from and what moves there.
 
+You choose whether the real photos appear: **Never** (the default, the film stays drawn and each drawing grows out of the one before), **Only the last one**, or **After every drawing**. A finished film can be switched without the AI; only the turns that change are exported again. The three motions with a fixed number of photos were written around the photo they end on, so they show it unless you choose otherwise when you start the film.
+
 1. Start from **A new motion**, or choose a saved motion and either **Use this motion** (same movement and sound, new photos) or **Develop it** (a different motion that grows out of it).
 2. Choose up to 12 photos and, if you like, write a line. **See a plan** shows the feeling, style, movement and sound of the whole film, and what the AI wants to do on each photo. No image is generated yet. A new motion needs one drawing per photo.
 3. The button that starts the work names the number of new images. Pictures already made from the same photo, in the same shape, can be used instead.
-4. Adjust what the AI decided: strength and length for the whole film, and for each photo the point the motion works from, what moves, strength and length. **Apply changes** exports only the photos that changed and uses no AI.
+4. Adjust what the AI decided: strength, length and the real photos for the whole film, and for each photo the point the motion works from, what moves, strength and length. **Apply changes** exports only the photos that changed and uses no AI.
 5. Watch the film, ask for a larger change in one line, download it, or choose **Save this motion**. A stopped film continues from the step where it stopped and keeps its drawings.
 
 New drawings come from Codex, also when Claude writes the motion. Photos are only scaled as a whole; one with another shape than the film lies on plain paper.
