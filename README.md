@@ -262,10 +262,13 @@ The Photos client updates memories with `PATCH /api/photo-assets/:photoAssetId` 
 
 Open **Motion** in a project. It needs the Codex or Claude runtime in Settings, a signed-in Codex CLI for new drawings, plus Chrome and FFmpeg.
 
+A film has one motion: one drawing style, one timing, one palette and one set of sounds, repeated for every photo. Each photo grows out of the one before it. The AI looks at each photo and decides only where the motion works from and what moves there.
+
 1. Start from **A new motion**, or choose a saved motion and either **Use this motion** (same movement and sound, new photos) or **Develop it** (a different motion that grows out of it).
-2. Choose one to three photos and, if you like, write a line. **See a plan** shows the feeling, style, movement and sound. No image is generated yet.
+2. Choose up to 12 photos and, if you like, write a line. **See a plan** shows the feeling, style, movement and sound of the whole film, and what the AI wants to do on each photo. No image is generated yet. A new motion needs one drawing per photo.
 3. The button that starts the work names the number of new images. Pictures already made from the same photo, in the same shape, can be used instead.
-4. Watch the film, ask for a change in one line, download it, or choose **Save this motion**. A stopped film continues from the step where it stopped and keeps its drawings.
+4. Adjust what the AI decided: strength and length for the whole film, and for each photo the point the motion works from, what moves, strength and length. **Apply changes** exports only the photos that changed and uses no AI.
+5. Watch the film, ask for a larger change in one line, download it, or choose **Save this motion**. A stopped film continues from the step where it stopped and keeps its drawings.
 
 New drawings come from Codex, also when Claude writes the motion. Photos are only scaled as a whole; one with another shape than the film lies on plain paper.
 
@@ -278,9 +281,9 @@ A saved motion is a folder in `data/motions/<name>/`:
 | `shaders/*.glsl`                          | The movement itself                                                                                           |
 | `preview.mp4`, `preview.jpg`, `style.jpg` | The film it came from and one of its drawings                                                                 |
 
-Three motions ship in `packages/infrastructure/assets/motions/`. Reuse changes only measured values and what the drawings show; shaders, maps and sounds stay identical. The AI writes shaders and data, never programs. They run in a sandboxed Chrome that can reach only the renderer.
+Four motions ship in `packages/infrastructure/assets/motions/`. `watercolor-relay` takes any number of photos; the other three were made for one, two and three photos and have no per-photo adjustment. Reuse changes only measured values and what the drawings show; shaders, times, colours, maps and sounds stay identical. The AI writes shaders and data, never programs. They run in a sandboxed Chrome that can reach only the renderer.
 
-The client reads `GET /api/projects/:projectId/motion` and starts a film with `POST` to the same path. `POST /api/projects/:projectId/motion/:pieceId/{approve,retry,revise,cancel,save}` controls it, `DELETE` removes it, and `GET .../film` returns the MP4. Library previews are under `GET /api/motions/:slug/{preview.mp4,preview.jpg}`.
+The client reads `GET /api/projects/:projectId/motion` and starts a film with `POST` to the same path. `POST /api/projects/:projectId/motion/:pieceId/{approve,retry,revise,adjust,cancel,save}` controls it, `DELETE` removes it, and `GET .../film` returns the MP4. Library previews are under `GET /api/motions/:slug/{preview.mp4,preview.jpg}`.
 
 ## Maintenance Scripts
 
