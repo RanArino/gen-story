@@ -1,97 +1,14 @@
-import type { Story, StoryPage } from "@gen-story/domain";
-import { MotionLibrary } from "@gen-story/infrastructure/motion";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { MotionAgent, MotionQuestion } from "./agent";
-import { motionProject, plain } from "./motion-project.fixture";
-import { SqliteMotionPieceRepository } from "./repository";
-import { MotionService, type DrawImage } from "./service";
+import { page, personStudio, story } from "./person-studio.fixture";
 
 vi.setConfig({ testTimeout: 30_000 });
 const cleanups: (() => void)[] = [];
 afterEach(() => cleanups.splice(0).forEach((c) => c()));
-
-const page = (change: Partial<StoryPage> = {}): StoryPage => ({
-  photo: 0,
-  action: "stand",
-  words: ["橋の上で"],
-  closeUp: null,
-  adds: "ひとりでいる",
-  ...change,
-});
-const story: Story = {
-  title: "先を歩く人",
-  message: "ひとりだと思っていた人が、待たれていたと知る。",
-  change: "もうひとりではない。",
-  look: "色えんぴつ",
-  who: "三十歳くらいの人",
-  technique: "coloured pencil",
-  figure: "a slim adult in a navy jacket",
-  pages: [
-    page({ action: "walkAwayAndStop" }),
-    page({ photo: 1, action: "lookUp", words: ["だれもいない。"] }),
-    page({ closeUp: { says: ["いたんだね。"], endsOn: "a small smile" } }),
-  ],
+const fixture = async () => {
+  const made = await personStudio();
+  cleanups.push(made.close);
+  return made;
 };
-
-async function fixture() {
-  const { deps, db, root, close } = await motionProject();
-  cleanups.push(close);
-  const queue: Record<string, unknown[]> = {};
-  /** Answers by the first field of the schema that tells the questions apart. */
-  const usual: Record<string, unknown> = {
-    story: { ...story, slug: "the-one-ahead", question: "最後は笑いますか。" },
-    revised: { ...story, said: "最後を変えました。", question: null },
-    tells: { tells: "待っていた人に気づく話。" },
-    same: { same: true, story: null },
-  };
-  const kindOf = ({ schema }: MotionQuestion) => {
-    const has = (key: string) => key in (schema.properties as object);
-    return has("same")
-      ? "same"
-      : has("tells")
-        ? "tells"
-        : has("said")
-          ? "revised"
-          : "story";
-  };
-  const asked = (kind: string) =>
-    ask.mock.calls.map(([q]) => q).filter((q) => kindOf(q) === kind);
-  const ask = vi.fn<MotionAgent["ask"]>(async (question) => {
-    const kind = kindOf(question);
-    const value = queue[kind]?.shift() ?? usual[kind];
-    if (value instanceof Error) throw value;
-    return { value: structuredClone(value), model: "stub" };
-  });
-  const draw = vi.fn<DrawImage>(async () => plain("#445566"));
-  const repository = new SqliteMotionPieceRepository(db);
-  const service = new MotionService(
-    deps,
-    repository,
-    new MotionLibrary(root),
-    { ask },
-    draw,
-    () => true,
-  );
-  const settled = (id: string, state: string) =>
-    vi.waitFor(
-      async () => {
-        const piece = (await service.studio("project")).pieces.find(
-          (p) => p.id === id,
-        )!;
-        expect(piece.progress).toBeNull();
-        expect(`${piece.state} ${piece.error ?? ""}`).toContain(state);
-        return piece;
-      },
-      { timeout: 15_000, interval: 25 },
-    );
-  const create = () =>
-    service.createWithPerson("project", {
-      photoIds: ["a", "b"],
-      line: "待っていた",
-      expression: "hide",
-    });
-  return { service, repository, draw, asked, queue, settled, create };
-}
 
 describe("the story of a film with a person", () => {
   it("is agreed in words and tried on someone who does not know the message", async () => {
