@@ -8,7 +8,7 @@ const load = async (url) =>
   });
 
 window.start = async () => {
-  const motion = await (await fetch("/motion.json")).json();
+  const motion = await (await fetch("/film.json")).json();
   const canvas = document.getElementById("c");
   const [W, H] = [canvas.width, canvas.height];
   const E = makeGL(canvas);

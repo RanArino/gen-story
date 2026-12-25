@@ -37,8 +37,14 @@ export type SoundEvent = {
   pitch: number;
 };
 
+/** What of a motion can be heard. */
+export type SoundScore = Pick<
+  Motion,
+  "format" | "seconds" | "params" | "sounds"
+>;
+
 /** Expands cues, repeats and per-point sounds into single events on the motion's own clock. */
-export function soundEvents(motion: Motion): SoundEvent[] {
+export function soundEvents(motion: SoundScore): SoundEvent[] {
   const { width } = motionSize(motion.format);
   const param = new Map(motion.params.map((p) => [p.name, p]));
   const random = seeded(41);
@@ -100,7 +106,7 @@ function seeded(seed: number) {
 }
 
 /** A motion and how long it takes, which may be longer or shorter than it was written. */
-export type SoundScene = { motion: Motion; seconds: number };
+export type SoundScene = { motion: SoundScore; seconds: number };
 
 /** Every sound of the film. A sound may ring on into the next scene. */
 export function filmSoundEvents(scenes: readonly SoundScene[]): SoundEvent[] {
