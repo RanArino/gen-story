@@ -11,7 +11,7 @@ const createSchema = z
   .object({
     start: z.enum(["new", "reuse", "develop"]),
     from: z.string().max(80).nullable().default(null),
-    photoIds: z.array(z.string().min(1)).min(1).max(MOTION_LIMITS.photos),
+    photoIds: z.array(z.string().min(1)).min(1).max(MOTION_LIMITS.filmPhotos),
     line: z.string().trim().max(400).default(""),
   })
   .strict();
@@ -20,6 +20,23 @@ const approveSchema = z
   .strict();
 const reviseSchema = z
   .object({ request: z.string().trim().min(1).max(400) })
+  .strict();
+const settings = { strength: z.number(), length: z.number() };
+const adjustSchema = z
+  .object({
+    settings: z.object(settings).strict(),
+    scenes: z
+      .array(
+        z
+          .object({
+            ...settings,
+            focus: z.tuple([z.number(), z.number()]).nullable(),
+            off: z.array(z.string()).max(MOTION_LIMITS.params),
+          })
+          .strict(),
+      )
+      .max(MOTION_LIMITS.filmPhotos),
+  })
   .strict();
 const previewSchema = z.enum(["preview.mp4", "preview.jpg"]);
 
@@ -134,6 +151,18 @@ export function registerMotionRoutes(router: Router, deps: ApiDependencies) {
         res,
         202,
         await service.revise(id, getParam(params, "pieceId"), request),
+      );
+    }),
+  );
+  router.add(
+    "POST",
+    `${base}/:pieceId/adjust`,
+    guarded(async (req, res, params, id) => {
+      const input = adjustSchema.parse(await readJsonBody(req));
+      sendJson(
+        res,
+        202,
+        await service.adjust(id, getParam(params, "pieceId"), input),
       );
     }),
   );
