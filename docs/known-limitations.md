@@ -33,6 +33,15 @@ any cloud setup. The following features are deliberately excluded from this vers
   photo, so there is no climax written across photos. A figure's ear or breath can move, but it cannot walk.
   Saved motions stay when their project is deleted. A saved motion includes one
   film and one drawing as its preview.
+- A film with a person shows one invented person, mostly from behind: they stand,
+  walk away, look up or look aside, and speak in a near picture. They do not turn
+  round, sit, run, hold things or meet a second person. The words are Japanese.
+  Whoever is already drawn in an earlier picture that is used for a place stays in
+  it. The AI measures the ground in every drawing, so a wrong size or position is
+  possible; say so and it is measured again without a new image. A person that is
+  changed after the film was finished belongs to that film only; the saved person
+  stays as accepted. Saved persons stay when their project is deleted; to remove
+  one, delete its folder in `data/characters/`.
 - Jobs left `running` by a killed API process are marked `failed` with
   `interrupted by restart` on the next startup; they are not resumed.
 - The image model is chosen per run with the "Image model" selector on the

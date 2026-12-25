@@ -80,6 +80,12 @@ Keep the existing look; extend it rather than introducing a new style.
   whole film first, then one card per photo with what the AI chose and a marker
   on the picture (drag, click or arrow keys). Changes are applied together with
   one button that names the number of scenes to export. It uses the Film palette.
+  A film with a person (`motion/PersonFilm.tsx`) shows one decision at a time: the
+  story in words, then the person, then the finished film. The surface of that
+  decision comes first and the story is folded below it. Image counts come from the
+  API as needed and at most, and `useImageCount` words them. The poses in
+  `PersonCast` move only after "Walks" is chosen, and stay still with
+  `prefers-reduced-motion`.
 - **Film controls:** match the Film's forest-green and paper palette
   (`#294f3d`, `#536b5c`, `#dce3df`, focus `#91b69e`) in
   `FilmWorkspace.module.css`. Use a switch (`role="switch"` checkbox) for an
