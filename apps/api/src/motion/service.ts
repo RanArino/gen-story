@@ -335,11 +335,14 @@ export class MotionService {
         )
           found.push({ id: key, imageUrl: `/files/${key}`, storageKey: key });
       }
-    const photo = await this.deps.photoAssets.findById(photoId);
-    const original =
-      photo && (await this.deps.objectStorage.getObject(photo.storageKey));
-    if (!photo || !original) return found;
-    const upright = await uprightJpeg(original, photo.mimeType);
+    let upright: Uint8Array | null = null;
+    if (!anyShape) {
+      const photo = await this.deps.photoAssets.findById(photoId);
+      const original =
+        photo && (await this.deps.objectStorage.getObject(photo.storageKey));
+      if (!photo || !original) return found;
+      upright = await uprightJpeg(original, photo.mimeType);
+    }
     for (const board of await this.deps.storyboards.findByProjectId(
       projectId,
     )) {
@@ -364,10 +367,10 @@ export class MotionService {
           scene.id,
         ))
           if (shown.has(image.generationRequestId)) {
-            const body = await this.deps.objectStorage.getObject(
-              image.storageKey,
-            );
-            if (body && (anyShape || (await sameShape(body, upright))))
+            const body =
+              upright &&
+              (await this.deps.objectStorage.getObject(image.storageKey));
+            if (!upright || (body && (await sameShape(body, upright))))
               found.push({
                 id: image.id,
                 imageUrl: `/files/${image.storageKey}`,
