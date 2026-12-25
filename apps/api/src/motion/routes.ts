@@ -1,5 +1,10 @@
 import { readFile } from "node:fs/promises";
-import { MOTION_LIMITS, MOTION_REAL_PHOTOS } from "@gen-story/domain";
+import {
+  FACE_CHOICES,
+  MOTION_LIMITS,
+  MOTION_REAL_PHOTOS,
+  PERSON_FILM_LIMITS,
+} from "@gen-story/domain";
 import { z } from "zod";
 import type { ApiDependencies } from "../app/create-api-context";
 import { readJsonBody, sendJson } from "../http/json";
@@ -7,13 +12,23 @@ import { sendRanged } from "../http/ranged";
 import { getParam, type RouteHandler, type Router } from "../http/router";
 import { MotionRequestError } from "./service";
 
+const line = z.string().trim().max(400).default("");
 const createSchema = z
   .object({
+    mode: z.literal("place").default("place"),
     start: z.enum(["new", "reuse", "develop"]),
     from: z.string().max(80).nullable().default(null),
     photoIds: z.array(z.string().min(1)).min(1).max(MOTION_LIMITS.filmPhotos),
-    line: z.string().trim().max(400).default(""),
+    line,
     realPhotos: z.enum(MOTION_REAL_PHOTOS).default("none"),
+  })
+  .strict();
+const createWithPersonSchema = z
+  .object({
+    mode: z.literal("person"),
+    photoIds: z.array(z.string().min(1)).min(1).max(PERSON_FILM_LIMITS.photos),
+    line,
+    expression: z.enum(FACE_CHOICES),
   })
   .strict();
 const approveSchema = z
@@ -110,13 +125,18 @@ export function registerMotionRoutes(router: Router, deps: ApiDependencies) {
   router.add(
     "POST",
     base,
-    guarded(async (req, res, _params, id) =>
+    guarded(async (req, res, _params, id) => {
+      const input = z
+        .union([createWithPersonSchema, createSchema])
+        .parse(await readJsonBody(req));
       sendJson(
         res,
         202,
-        await service.create(id, createSchema.parse(await readJsonBody(req))),
-      ),
-    ),
+        await (input.mode === "person"
+          ? service.createWithPerson(id, input)
+          : service.create(id, input)),
+      );
+    }),
   );
   router.add(
     "DELETE",

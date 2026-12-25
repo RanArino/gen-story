@@ -15,6 +15,9 @@ import {
   REPEATABLE_PICTURES,
   sceneMotion,
   scenePlacementProblems,
+  newPersonFilm,
+  PERSON_FILM_LIMITS,
+  type FaceChoice,
   type Motion,
   type MotionAdjust,
   type MotionFilmSettings,
@@ -43,6 +46,7 @@ import type {
   SavedMotionDto,
 } from "@gen-story/shared";
 import type { MotionAgent } from "./agent";
+import { PersonMaker } from "./person-maker";
 import {
   difference,
   drawingSheet,
@@ -99,10 +103,8 @@ type Deps = Pick<
   | "testGenerationBatches"
   | "objectStorage"
 >;
-type Progress = {
-  step: "read" | "draw" | "write" | "check" | "render";
-  done: number | null;
-};
+export type MotionStep = NonNullable<MotionPieceDto["progress"]>["step"];
+type Progress = { step: MotionStep; done: number | null };
 type Run = { projectId: string; abort: AbortController; progress: Progress };
 type Sheets = Record<string, Buffer>;
 /** What is rendered: a change becomes part of the piece only when its film is finished. */
@@ -194,6 +196,7 @@ export class MotionService {
   private readonly runs = new Map<string, Run>();
   /** Rendering uses the whole GPU, so films are rendered one after another. */
   private rendering: Promise<unknown> = Promise.resolve();
+  private readonly person: PersonMaker;
 
   constructor(
     private readonly deps: Deps,
@@ -208,7 +211,12 @@ export class MotionService {
       clip: renderMotionClip,
       join: joinMotionClips,
     },
-  ) {}
+  ) {
+    this.person = new PersonMaker({
+      agent,
+      photos: (piece) => this.photos(piece),
+    });
+  }
 
   // ---- What the screen shows
 
@@ -229,6 +237,8 @@ export class MotionService {
     return {
       id: piece.id,
       createdAt: piece.createdAt,
+      mode: piece.mode,
+      person: personDto(piece),
       start: piece.start,
       from: piece.from,
       photoIds: piece.photoIds,
@@ -377,31 +387,33 @@ export class MotionService {
         `This motion needs ${photosNeeded(base!.motion)} photo(s).`,
       );
     await this.photos({ projectId, photoIds: input.photoIds });
-    const piece: MotionPiece = {
-      id: randomUUID(),
-      projectId,
-      createdAt: new Date().toISOString(),
+    return this.begin({
+      ...newPiece(projectId, input),
       start: input.start,
       from: input.start === "new" ? null : input.from,
-      photoIds: input.photoIds,
-      line: input.line.trim(),
-      state: "planning",
-      failedAt: null,
-      error: null,
-      model: null,
-      plan: null,
-      drawings: {},
-      imagesMade: 0,
-      motion: null,
-      scenes: null,
       settings: { strength: 1, length: 1, realPhotos: input.realPhotos },
-      remarks: null,
-      request: null,
-      videoKey: null,
-      posterKey: null,
-      savedAs: null,
-    };
-    return this.begin(piece);
+    });
+  }
+
+  /** A film with an invented person. It begins with the story, in words. */
+  async createWithPerson(
+    projectId: string,
+    input: { photoIds: string[]; line: string; expression: FaceChoice },
+  ): Promise<MotionPieceDto> {
+    this.assertReady();
+    const { photoIds } = input;
+    if (new Set(photoIds).size !== photoIds.length)
+      throw new MotionRequestError("Choose each photo once.");
+    if (photoIds.length > PERSON_FILM_LIMITS.photos)
+      throw new MotionRequestError(
+        `A film with a person takes up to ${PERSON_FILM_LIMITS.photos} photos.`,
+      );
+    await this.photos({ projectId, photoIds });
+    return this.begin({
+      ...newPiece(projectId, input),
+      mode: "person",
+      person: newPersonFilm(input.expression, null),
+    });
   }
 
   /** `existing` names an earlier illustration to use in place of a new drawing. */
@@ -412,7 +424,7 @@ export class MotionService {
   ): Promise<MotionPieceDto> {
     this.assertReady();
     const piece = this.idle(projectId, id);
-    if (piece.state !== "planned" || !piece.plan)
+    if (piece.state !== "planned" || !piece.plan || piece.person)
       throw new MotionRequestError("There is no plan waiting for approval.");
     const drawings: Record<string, string> = {};
     for (const [name, imageId] of Object.entries(existing)) {
@@ -451,6 +463,13 @@ export class MotionService {
   ): Promise<MotionPieceDto> {
     this.assertReady();
     const piece = this.idle(projectId, id);
+    if (piece.state === "planned" && piece.person)
+      return this.begin({
+        ...piece,
+        request: request.trim(),
+        state: "planning",
+        error: null,
+      });
     if (piece.state !== "ready" || !piece.motion)
       throw new MotionRequestError("Only a finished film can be changed.");
     return this.begin({
@@ -615,6 +634,14 @@ export class MotionService {
       return key;
     };
     try {
+      if (piece.person) {
+        await this.person.work(piece, {
+          signal,
+          save,
+          progress: (step, done = null) => (run.progress = { step, done }),
+        });
+        return;
+      }
       if (piece.state === "planning") {
         const { plan, model } = await this.plan(piece, signal);
         save({ plan, model, state: "planned" });
@@ -1479,6 +1506,60 @@ const clipKeys = (scenes: MotionScene[] | null) =>
   (scenes ?? []).flatMap((s) =>
     s.clip ? [s.clip.videoKey, s.clip.posterKey] : [],
   );
+
+function newPiece(
+  projectId: string,
+  input: { photoIds: string[]; line: string },
+): MotionPiece {
+  return {
+    id: randomUUID(),
+    projectId,
+    createdAt: new Date().toISOString(),
+    mode: "place",
+    person: null,
+    start: "new",
+    from: null,
+    photoIds: input.photoIds,
+    line: input.line.trim(),
+    state: "planning",
+    failedAt: null,
+    error: null,
+    model: null,
+    plan: null,
+    drawings: {},
+    imagesMade: 0,
+    motion: null,
+    scenes: null,
+    settings: { strength: 1, length: 1, realPhotos: "none" },
+    remarks: null,
+    request: null,
+    videoKey: null,
+    posterKey: null,
+    savedAs: null,
+  };
+}
+
+function personDto(piece: MotionPiece): MotionPieceDto["person"] {
+  const { person } = piece;
+  if (!person) return null;
+  const { expression, story, heardAs, talk } = person;
+  return {
+    ...{ expression, heardAs, talk },
+    story: story && {
+      message: story.message,
+      change: story.change,
+      look: story.look,
+      who: story.who,
+      pages: story.pages.map((p) => ({
+        photoId: piece.photoIds[p.photo]!,
+        action: p.action,
+        words: p.words,
+        says: p.closeUp?.says ?? null,
+        adds: p.adds,
+      })),
+    },
+  };
+}
 
 function filmDto(piece: MotionPiece): MotionPieceDto["film"] {
   const { motion, scenes, settings } = piece;

@@ -107,6 +107,15 @@ export async function drawingSheet(
   );
 }
 
+/** A whole picture in its own shape, small enough to send to the AI. */
+export async function seenByAi(body: Uint8Array, longest = 1200) {
+  return sharp(Buffer.from(body))
+    .resize(longest, longest, { fit: "inside", withoutEnlargement: true })
+    .flatten({ background: PAPER })
+    .jpeg({ quality: 88 })
+    .toBuffer();
+}
+
 const svg = (size: Size, body: string) =>
   Buffer.from(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${size.width}" height="${size.height}" font-family="Helvetica, Arial, sans-serif">${body}</svg>`,

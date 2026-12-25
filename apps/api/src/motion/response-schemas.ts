@@ -4,6 +4,7 @@ import {
   MOTION_SOUND_SHAPES,
   MOTION_STROKE_ORDERS,
   MOTION_VOICES,
+  PERSON_ACTIONS,
 } from "@gen-story/domain";
 
 type Schema = Record<string, unknown>;
@@ -152,4 +153,40 @@ export const REVIEW_PLACEMENT_SCHEMA = object({
   good: { type: "boolean" },
   remarks: text,
   params: placement,
+});
+
+// ---- Films with a person
+const lines = list(text);
+const storyFields = {
+  title: text,
+  message: text,
+  change: text,
+  look: text,
+  who: text,
+  technique: text,
+  figure: text,
+  pages: list(
+    object({
+      photo: integer,
+      action: oneOf(PERSON_ACTIONS),
+      words: lines,
+      closeUp: orNull(object({ says: lines, endsOn: text })),
+      adds: text,
+    }),
+  ),
+};
+export const STORY_SCHEMA = object({
+  slug: text,
+  ...storyFields,
+  question: orNull(text),
+});
+export const REVISED_STORY_SCHEMA = object({
+  said: text,
+  ...storyFields,
+  question: orNull(text),
+});
+export const READER_SCHEMA = object({ tells: text });
+export const COMPARE_SCHEMA = object({
+  same: { type: "boolean" },
+  story: orNull(object(storyFields)),
 });

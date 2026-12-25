@@ -66,9 +66,38 @@ export type MotionFilmDto = {
     imageUrl: string | null;
   }[];
 };
+/** A film in which an invented person appears: its story, agreed in words before any picture. */
+export type PersonFilmDto = {
+  expression: "show" | "hide";
+  story: {
+    message: string;
+    change: string;
+    look: string;
+    who: string;
+    pages: {
+      photoId: string;
+      action:
+        | "absent"
+        | "stand"
+        | "walkAway"
+        | "walkAwayAndStop"
+        | "lookUp"
+        | "lookAside";
+      words: string[];
+      /** What the person says when seen near; null without a near picture. */
+      says: string[] | null;
+      adds: string;
+    }[];
+  } | null;
+  /** What the story tells someone who was not told the message. */
+  heardAs: string | null;
+  talk: { by: "creator" | "ai"; text: string }[];
+};
 export type MotionPieceDto = {
   id: string;
   createdAt: string;
+  mode: "place" | "person";
+  person: PersonFilmDto | null;
   start: "new" | "reuse" | "develop";
   from: string | null;
   photoIds: string[];
@@ -77,6 +106,8 @@ export type MotionPieceDto = {
   state:
     | "planning"
     | "planned"
+    | "casting"
+    | "cast"
     | "drawing"
     | "composing"
     | "rendering"
@@ -85,6 +116,8 @@ export type MotionPieceDto = {
   failedAt:
     | "planning"
     | "planned"
+    | "casting"
+    | "cast"
     | "drawing"
     | "composing"
     | "rendering"
@@ -103,7 +136,14 @@ export type MotionPieceDto = {
   savedAs: string | null;
   canSave: boolean;
   progress: {
-    step: "read" | "draw" | "write" | "check" | "render";
+    step:
+      | "read"
+      | "story"
+      | "read-story"
+      | "draw"
+      | "write"
+      | "check"
+      | "render";
     /** 0..1, or null when it cannot be measured. */
     done: number | null;
   } | null;

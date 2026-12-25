@@ -5,15 +5,21 @@ import { motionPieces } from "../db/schema";
 
 /**
  * Films made before one motion could be repeated have neither scenes nor settings, and films
- * made before the real photos became a choice always show them.
+ * made before the real photos became a choice always show them. Films made before a person
+ * could appear are films of places.
  */
 const read = (document: string): MotionPiece => {
   const piece = JSON.parse(document) as Omit<
     MotionPiece,
-    "scenes" | "settings"
-  > & { scenes?: MotionPiece["scenes"]; settings?: object };
+    "scenes" | "settings" | "mode" | "person"
+  > &
+    Partial<Pick<MotionPiece, "scenes" | "mode" | "person">> & {
+      settings?: object;
+    };
   return {
     ...piece,
+    mode: piece.mode ?? "place",
+    person: piece.person ?? null,
     scenes: piece.scenes ?? null,
     settings: {
       ...{ strength: 1, length: 1, realPhotos: "each" },
@@ -68,10 +74,17 @@ export class SqliteMotionPieceRepository {
   }
 }
 
-/** A finished film stays finished when a change to it fails. */
+/** What was finished and agreed before stays when a change to it fails. */
 export function stopped(piece: MotionPiece, error: string): MotionPiece {
-  return piece.videoKey
-    ? { ...piece, state: "ready", failedAt: null, request: null, error }
+  const earlier = piece.videoKey
+    ? "ready"
+    : piece.state === "planning" && piece.person?.story
+      ? "planned"
+      : piece.state === "casting" && piece.person?.cast
+        ? "cast"
+        : null;
+  return earlier
+    ? { ...piece, state: earlier, failedAt: null, request: null, error }
     : {
         ...piece,
         state: "failed",
