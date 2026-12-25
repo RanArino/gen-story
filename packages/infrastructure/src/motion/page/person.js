@@ -372,8 +372,9 @@ window.start = async () => {
       const top = p.poses.at(-1).name;
       shadow(scene, top, moment);
       scene.save();
-      scene.translate(p.x, p.y - p.rise);
-      scene.scale(1 - p.settle, 1 + p.settle);
+      scene.translate(p.x, p.y);
+      // The leg that carries the body straightens: the head rises, the foot stays on the ground.
+      scene.scale(1 - p.settle, 1 + p.settle + p.rise / p.tall);
       for (const { name, alpha } of p.poses) {
         scene.globalAlpha = alpha;
         person(scene, name, moment, p.tall, 0, 0, true);
@@ -425,7 +426,7 @@ window.start = async () => {
       x.fill();
       x.restore();
       const tall = height * 3.3;
-      person(x, pose, moment, tall, middle, ground - rise * tall, false);
+      person(x, pose, moment, tall, middle, ground, false);
     } else {
       const tall = height * 3.4;
       const y = top + height * 0.16 + tall - rise * tall;

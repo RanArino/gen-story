@@ -278,7 +278,7 @@ export type PersonMoment = {
     x: number;
     y: number;
     tall: number;
-    /** Rise of the body above the feet's ground, in pixels. */
+    /** Rise of the head while the feet stay on the ground, in pixels. */
     rise: number;
     /** Slight give when a new pose is taken. */
     settle: number;
