@@ -3,6 +3,14 @@ import { desc, eq } from "drizzle-orm";
 import type { GenStoryDatabase } from "../db/client";
 import { motionPieces } from "../db/schema";
 
+/** Films made before one motion could be repeated have neither scenes nor settings. */
+const read = (document: string): MotionPiece => ({
+  scenes: null,
+  settings: { strength: 1, length: 1 },
+  ...(JSON.parse(document) as Omit<MotionPiece, "scenes" | "settings"> &
+    Partial<Pick<MotionPiece, "scenes" | "settings">>),
+});
+
 export class SqliteMotionPieceRepository {
   constructor(private readonly db: GenStoryDatabase) {}
   /** Newest first. */
@@ -13,7 +21,7 @@ export class SqliteMotionPieceRepository {
       .where(eq(motionPieces.projectId, projectId))
       .orderBy(desc(motionPieces.createdAt))
       .all()
-      .map((row) => JSON.parse(row.document) as MotionPiece);
+      .map((row) => read(row.document));
   }
   find(projectId: string, id: string): MotionPiece | null {
     const row = this.db
@@ -21,9 +29,7 @@ export class SqliteMotionPieceRepository {
       .from(motionPieces)
       .where(eq(motionPieces.id, id))
       .get();
-    return row?.projectId === projectId
-      ? (JSON.parse(row.document) as MotionPiece)
-      : null;
+    return row?.projectId === projectId ? read(row.document) : null;
   }
   save(piece: MotionPiece): void {
     const document = JSON.stringify(piece);
@@ -44,7 +50,7 @@ export class SqliteMotionPieceRepository {
   /** Work interrupted by a restart cannot finish; it can be continued from the same step. */
   failInterrupted(): void {
     for (const row of this.db.select().from(motionPieces).all()) {
-      const piece = JSON.parse(row.document) as MotionPiece;
+      const piece = read(row.document);
       if (isMotionPieceBusy(piece.state))
         this.save(stopped(piece, "The app was restarted during this step."));
     }

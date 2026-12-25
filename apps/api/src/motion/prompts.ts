@@ -5,6 +5,7 @@ import {
   type Motion,
   type MotionPiece,
   type MotionPlan,
+  type MotionScene,
 } from "@gen-story/domain";
 import type { SavedMotion } from "@gen-story/infrastructure/motion";
 
@@ -28,19 +29,18 @@ const creatorLine = (line: string) =>
 const compact = (m: Motion) =>
   JSON.stringify({ ...m, version: undefined, format: undefined });
 
+const attached = (piece: MotionPiece) =>
+  `${piece.photoIds.length} photo(s). The attached images are photo 0${piece.photoIds.length > 1 ? ` to photo ${piece.photoIds.length - 1}` : ""}, in the creator's order`;
+
+/** Which photo takes which part in a saved motion that is not repeated. */
 export function planPrompt(
   piece: MotionPiece,
-  base: SavedMotion | null,
-  library: SavedMotion[],
+  base: SavedMotion,
   format: Motion["format"],
 ): string {
-  const photos = piece.photoIds.length;
-  const head = `You design a very short film (12 to 18 seconds) from ${photos} photo(s). The attached images are photo 0${photos > 1 ? ` to photo ${photos - 1}` : ""}, in the creator's order. The film is ${format}. It is drawn, moves like the technique it is drawn in, has sound effects, and ends on one real photo. There is no video generation.
+  return `You design a very short film (12 to 18 seconds) from ${attached(piece)}. The film is ${format}. It is drawn, moves like the technique it is drawn in, has sound effects, and ends on one real photo. There is no video generation.
 
-${creatorLine(piece.line)}`;
-  const pictures = `"pictures" lists each drawing to generate and the real photo at the end. Each drawing is made from one photo and keeps its exact composition, because the film later moves from the drawing into the photo without a jump. Use one drawing per photo at most, and only as many as the idea needs. A drawing's prompt (English) names the technique, its marks, colours and light, and what must stay exactly in place. No text, no signature, no recognisable face. The picture with source "photo" has prompt null.`;
-  if (piece.start === "reuse" && base)
-    return `${head}
+${creatorLine(piece.line)}
 
 Reuse this saved motion exactly. You decide which photo takes which part and what each drawing shows.
 
@@ -48,56 +48,51 @@ ${base.guide}
 
 Its pictures: ${JSON.stringify(base.motion.pictures)}
 
-Return the same picture names and sources. Every photo is used. Keep each prompt's technique wording and change only the description of what is shown. ${pictures}
+Return the same picture names and sources. Every photo is used. Keep each prompt's technique wording and change only the description of what is shown. ${DRAWING}
 "title", "feeling" and "motion" describe this new film; keep "style" and "sound" close to the original. "slug" is a short English kebab-case name. ${JAPANESE}`;
-  return `${head}
+}
+const DRAWING =
+  "Each drawing is made from one photo and keeps its exact composition, because the film later moves from the drawing into the photo without a jump. A drawing's prompt (English) names the technique, its marks, colours and light, and what must stay exactly in place. No text, no signature, no recognisable face. The picture with source photo has prompt null.";
 
-${guide("IDEA.md")}
+/** One motion for the whole film, and what is different on each photo. */
+export function filmPlanPrompt(
+  piece: MotionPiece,
+  base: SavedMotion | null,
+  library: SavedMotion[],
+  format: Motion["format"],
+): string {
+  const idea =
+    piece.start === "reuse" && base
+      ? `Use this saved motion exactly as it is. Keep its technique, "style" and "sound"; "title", "feeling" and "motion" describe this new film.\n\n${base.guide}\n\nThe technique wording its drawings must share:\n${base.motion.pictures.find((p) => p.source === "drawing")?.prompt}`
+      : `${guide("IDEA.md")}
 
 ${
   piece.start === "develop" && base
     ? `Develop this saved motion into something clearly different that still shows where it came from. Keep one of its ideas and change at least two of: technique, how the picture arrives, what comes last, what travels.\n\n${base.guide}`
-    : `Already made. Yours must differ from all of them in technique and in how the picture arrives:\n${library.map((m) => `- ${m.motion.title}: ${m.motion.style}. ${m.motion.motion}`).join("\n") || "- nothing yet"}`
+    : `Already made. Unless the creator asks for one of these techniques, yours must differ from all of them in technique and in how the picture arrives:\n${library.map((m) => `- ${m.motion.title}: ${m.motion.style}. ${m.motion.motion}`).join("\n") || "- nothing yet"}`
 }
 
-What the renderer can do, in short: brush strokes, stitches or threads laid in order; water, ink, light or frost spreading; a pad rubbing plates onto paper; any per-pixel effect a GPU shader can compute from the drawing (light, relief, water, wind, falling pieces, small travelling objects, a figure's ear or breath). It cannot make a figure walk or turn.
+What the renderer can do, in short: brush strokes, stitches or threads laid in order; water, ink, light or frost spreading; a pad rubbing plates onto paper; any per-pixel effect a GPU shader can compute from the drawing (light, relief, water, wind, falling pieces, small travelling objects, a figure's ear or breath). It cannot make a figure walk or turn.`;
+  return `You design one film from ${attached(piece)}. The film is ${format}. It is drawn, moves like the technique it is drawn in and has sound effects. There is no video generation.
 
-${pictures}
+The film has ONE motion, repeated for every photo (7 to 10 seconds each): one technique, one way a picture arrives, one timing, one palette, one set of sounds. That is what makes it one work. Each photo's turn begins from the photo before it, still on the screen (blank paper for the first), becomes its drawing, lives for a moment, and ends on the whole real photo. So the motion must also carry one picture into the next.
+
+Only a little differs per photo, and it comes from the photo itself: the point the motion starts from or aims at, and which things in it move. You decide both by looking.
+
+${creatorLine(piece.line)}
+
+${idea}
+
+"title", "feeling", "style", "motion" and "sound" are about the whole film. "scenes" has exactly one entry per photo, in order:
+- "anchor": the one place in this photo the motion starts from or aims at, and why, in Japanese within 40 characters.
+- "variation": what moves only here, in Japanese within 40 characters. Name real things you can see.
+- "prompt": the drawing. The sentence about technique and marks is the same in every scene, word for word; only what is shown and its light differ. ${DRAWING}
 "slug" is a short English kebab-case name for the motion. ${JAPANESE}`;
 }
 
 /** Names the images that follow, so the model can tell clean drawings from measuring aids. */
 export function imageKey(names: string[]): string {
   return `Attached images, in order:\n${names.map((n, i) => `${i + 1}. ${n}`).join("\n")}`;
-}
-
-export function composePrompt(input: {
-  piece: MotionPiece;
-  plan: MotionPlan;
-  format: Motion["format"];
-  images: string[];
-  example: SavedMotion;
-  base: SavedMotion | null;
-}): string {
-  const { width, height } = motionSize(input.format);
-  return `You are writing a short film as shaders and data. The film is ${width} x ${height}.
-
-${creatorLine(input.piece.line)}
-
-The approved plan. Build exactly this, with these picture names, and return the texts unchanged:
-${JSON.stringify({ ...input.plan, slug: undefined })}
-
-${imageKey(input.images)}
-The grid images carry pixel coordinates of the film. Measure on them.
-
-${guide("ENGINE.md")}
-
-A complete finished motion${input.base ? ", the one you are developing further" : " for the format and the level of craft. Do not copy its idea or look"}:
-${compact((input.base ?? input.example).motion)}
-
-"howToPlace" is short Markdown in English for whoever reuses this on other photos: when it fits, how many photos and of what, and numbered steps for measuring the params, including what to do when something is missing.
-
-Return the complete motion. Check every name you use, every loop bound and every bracket: it is compiled as it is.`;
 }
 
 export function placePrompt(input: {
@@ -149,6 +144,111 @@ ${
 "good" is true when the film can be shown as it is. "remarks": one short Japanese sentence about the weakest remaining point, or empty.
 
 ${target}`;
+}
+
+const ROWS =
+  "Values are rows: cue [[s]], number [[v]], point [[x,y]], points [[x,y,z?],...], track [[s,x,y,size],...], paths [[radius,delay,duration,x,y,x,y,...],...], areas [[x,y,x,y,...],...]. The number of rows is free (at most 64).";
+const MEASURE =
+  "Measure like a surveyor: an eye or lamp within a few pixels, an outline within ten.";
+
+/** Writes the film's motion while looking at one of its photos. */
+export function filmComposePrompt(input: {
+  piece: MotionPiece;
+  plan: MotionPlan;
+  lead: number;
+  format: Motion["format"];
+  images: string[];
+  example: SavedMotion;
+  base: SavedMotion | null;
+}): string {
+  const { width, height } = motionSize(input.format);
+  const { plan } = input;
+  return `You are writing the one motion of a film as shaders and data. It is repeated for each of ${plan.pictures.length} photo(s), so it must work on all of them. You write it on photo ${input.lead}; the others are measured later. The film is ${width} x ${height}.
+
+${creatorLine(input.piece.line)}
+
+The approved plan for the whole film. Build exactly this and return the texts unchanged:
+${JSON.stringify({ title: plan.title, feeling: plan.feeling, style: plan.style, motion: plan.motion, sound: plan.sound })}
+What should happen on each photo:
+${plan.scenes?.map((s, i) => `${i}. ${s.anchor} / ${s.variation}`).join("\n")}
+
+${imageKey(input.images)}
+The grid images carry pixel coordinates of the film. Measure on them.
+
+${guide("ENGINE.md")}
+
+${guide("REPEAT.md")}
+
+A complete finished motion${input.base ? ", the one you are developing further" : " for the format and the level of craft. Do not copy its idea or look"}:
+${compact((input.base ?? input.example).motion)}
+
+"howToPlace" is short Markdown in English for whoever measures this motion on other photos: how to choose the focus, and numbered steps for the params, including what to do when something is missing.
+
+Return the complete motion. Check every name you use, every loop bound and every bracket: it is compiled as it is.`;
+}
+
+/** Measures the film's motion on one more photo. */
+export function scenePrompt(input: {
+  film: Motion;
+  plan: MotionPlan;
+  scene: number;
+  images: string[];
+}): string {
+  const { width, height } = motionSize(input.film.format);
+  const intended = input.plan.scenes?.[input.scene];
+  return `One motion runs through a whole film. Shaders, timing, colours and sounds are the same for every photo. You put it on photo ${input.scene} of ${input.plan.pictures.length}: decide what the motion takes as its focus here and which things in this photo move, and measure them. The film is ${width} x ${height}.
+
+Whole film: ${input.film.motion}
+Intended here: ${intended?.anchor ?? ""} / ${intended?.variation ?? ""}
+
+${imageKey(input.images)}
+The grid images carry pixel coordinates of the film. Measure on them.
+
+How to place it:
+${input.film.howToPlace}
+
+Its params with the values from another photo, as an example of density and precision:
+${JSON.stringify(input.film.params)}
+
+Return new values for every param that has a "picture", and for every track. Leave out all others: they belong to the whole film. ${ROWS} Params with a "part" may be empty, and should be when this photo has no such thing. Trace only what would really move, and keep out houses, poles, roads and people.
+
+${MEASURE}
+
+"anchor" says in Japanese, within 40 characters, what you took as the focus and why. "variation" says in Japanese, within 40 characters, what moves here.`;
+}
+
+export function filmReviewPrompt(input: {
+  film: Motion;
+  scenes: MotionScene[];
+  images: string[];
+  times: number[];
+  placementOnly: boolean;
+  request: string | null;
+}): string {
+  return `You are checking a film from its real frames before anyone sees it. One motion is repeated for ${input.scenes.length} photo(s).
+
+${imageKey(input.images)}
+The first image has one row per photo (scene 0 at the top). Its columns show these seconds of the motion: ${input.times.join(", ")}. The placement images show the measured params on each drawing.
+
+Feeling: ${input.film.feeling}
+Motion: ${input.film.motion}
+
+${
+  input.request
+    ? `The creator watched it and asks for this change. Do it, and leave everything else as it is: ${JSON.stringify(input.request)}`
+    : `Look for real faults only: points or outlines that miss their target, something moving that must stand still, visible holes, hard edges, blank or frozen stretches, blown-out or muddy colour, a technique that does not read as itself, a photo where the main event cannot be seen. Do not redesign. A fault you can see and could correct is corrected now, not only mentioned.`
+}
+
+"good" is true when the film can be shown as it is. "remarks": one short Japanese sentence about the weakest remaining point, or empty.
+
+"scenes" lists new values for the params of single photos that need it, or is empty. ${ROWS}
+Values now, per scene:
+${JSON.stringify(input.scenes.map((s, scene) => ({ scene, params: s.params })))}
+${
+  input.placementOnly
+    ? `What the params mean:\n${input.film.params.map((p) => `- ${p.name} (${p.kind}): ${p.meaning}`).join("\n")}`
+    : `A change to shaders, timing, colours or sounds goes into "motion" as the complete corrected motion and then applies to every photo; otherwise "motion" is null. Keep the param names, and keep "howToPlace" as instructions for the next photos.\n\n${guide("ENGINE.md")}\n\n${guide("REPEAT.md")}\n\nCurrent motion:\n${compact(input.film)}`
+}`;
 }
 
 export function drawingPrompt(prompt: string, hasStyle: boolean): string {

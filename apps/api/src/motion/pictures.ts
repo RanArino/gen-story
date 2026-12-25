@@ -67,6 +67,15 @@ async function onSheet(body: Uint8Array, sheet: Size, rect: Rect) {
     .toBuffer();
 }
 
+/** What a film shows before its first photo. */
+export async function paperSheet(format: Motion["format"]): Promise<Buffer> {
+  return sharp({
+    create: { ...motionSize(format), channels: 3, background: PAPER },
+  })
+    .jpeg()
+    .toBuffer();
+}
+
 /** The photo at up to twice the film's size, so a slow zoom stays sharp. */
 export async function photoSheet(
   photo: Uint8Array,
@@ -176,11 +185,13 @@ export async function placementSheet(
     .toBuffer();
 }
 
-/** Frames in reading order, four in a row. */
-export async function frameSheet(frames: Buffer[]): Promise<Buffer> {
-  const columns = 4;
+/** Frames in reading order. */
+export async function frameSheet(
+  frames: Buffer[],
+  columns = 4,
+): Promise<Buffer> {
   const size = await sizeOf(frames[0]!);
-  const width = 380;
+  const width = Math.min(380, Math.floor(1900 / columns));
   const height = Math.round((width * size.height) / size.width);
   const cells = await Promise.all(
     frames.map(async (frame, i) => ({
