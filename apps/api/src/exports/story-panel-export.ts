@@ -1,4 +1,4 @@
-import sharp from "sharp";
+import sharp, { type OverlayOptions } from "sharp";
 
 export const STORY_PANEL_WIDTH = 1080;
 export const STORY_PANEL_HEIGHT = 1920;
@@ -39,7 +39,7 @@ export async function renderStoryPanelPng(
     ? panelHeight - CAPTION_HEIGHT
     : panelHeight;
 
-  const layers: sharp.OverlayOptions[] = [];
+  const layers: OverlayOptions[] = [];
   for (const [index, panel] of panels.entries()) {
     const top = PADDING + index * (panelHeight + PADDING);
     const image = await sharp(panel.image)
