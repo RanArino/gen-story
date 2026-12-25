@@ -28,6 +28,7 @@ vi.mock("../../lib/api-client", () => ({
   createMotion: vi.fn(async () => ({})),
   approveMotion: vi.fn(async () => ({})),
   controlMotion: vi.fn(async () => ({})),
+  adjustMotion: vi.fn(async () => ({})),
   reviseMotion: vi.fn(async () => ({})),
   deleteMotion: vi.fn(async () => ({})),
 }));
@@ -55,6 +56,7 @@ const piece = (change: Partial<MotionPieceDto>): MotionPieceDto => ({
   from: null,
   photoIds: ["a"],
   line: "",
+  realPhotos: "none",
   state: "ready",
   failedAt: null,
   error: null,
@@ -70,11 +72,14 @@ const piece = (change: Partial<MotionPieceDto>): MotionPieceDto => ({
         name: "sky",
         photoId: "a",
         prompt: "p",
+        anchor: "the peak",
+        variation: "grass",
         imageUrl: null,
         existing: [{ id: "old", imageUrl: "/files/old.jpg" }],
       },
     ],
   },
+  film: null,
   imagesMade: 0,
   remarks: null,
   request: null,
@@ -139,6 +144,7 @@ it("reuses a saved motion with exactly the photos it needs, in the chosen order"
       from: "ink",
       photoIds: ["c", "a"],
       line: "",
+      realPhotos: "last",
     }),
   );
 });
@@ -203,4 +209,76 @@ it("continues a stopped film and shows the server's message when that fails", as
 it("explains when the chosen runtime cannot make motion", async () => {
   await show({ ready: false });
   expect(screen.getByRole("note").textContent).toContain("Settings");
+});
+
+it("changes one photo of a finished film by hand and leaves the rest to the AI", async () => {
+  const adjust = { strength: 1, length: 1, focus: null, off: [] };
+  const scene = (photoId: string, label: string) => ({
+    photoId,
+    anchor: `anchor ${photoId}`,
+    variation: "v",
+    seconds: 8,
+    focus: [500, 700] as [number, number],
+    parts: [{ name: "sway", label }],
+    adjust,
+    imageUrl: null,
+  });
+  const settings = { strength: 1, length: 1, realPhotos: "none" as const };
+  await show({
+    pieces: [
+      piece({
+        videoUrl: "/film?v=1",
+        film: {
+          ...{ width: 1080, height: 1440, settings },
+          scenes: [scene("a", "Leaves"), scene("b", "Water")],
+        },
+      }),
+    ],
+  });
+  expect(button("Apply changes").disabled).toBe(true);
+  const whole = within(screen.getByRole("group", { name: "Whole film" }));
+  // The second photo also begins with what the first one ends on.
+  fireEvent.click(whole.getByRole("radio", { name: "Only the last one" }));
+  expect(button("Apply changes (export 1 scene)").disabled).toBe(false);
+  fireEvent.click(whole.getByRole("radio", { name: "After every drawing" }));
+  expect(button("Apply changes (export 2 scenes)").disabled).toBe(false);
+  fireEvent.click(whole.getByRole("radio", { name: /Never/ }));
+  const second = within(screen.getByRole("group", { name: "Photo 2" }));
+  fireEvent.click(second.getByRole("checkbox", { name: "Water" }));
+  fireEvent.keyDown(second.getByRole("button", { name: /works from/ }), {
+    key: "ArrowRight",
+  });
+  fireEvent.change(second.getByRole("slider", { name: /Length/ }), {
+    target: { value: "1.5" },
+  });
+  // The whole film is the sum of its scenes: 8 + 12 seconds.
+  expect(screen.getByText("20.0 s")).toBeTruthy();
+  fireEvent.click(button("Apply changes (export 1 scene)"));
+  await waitFor(() =>
+    expect(api.adjustMotion).toHaveBeenCalledWith("project", "p1", {
+      settings,
+      scenes: [
+        adjust,
+        { strength: 1, length: 1.5, focus: [515, 700], off: ["sway"] },
+      ],
+    }),
+  );
+});
+
+it("lets a repeatable motion take as many photos as wanted", async () => {
+  await show({ motions: [{ ...saved, photosNeeded: null }] });
+  fireEvent.click(button("Use this motion"));
+  // Such a film stays drawn unless the creator wants the real photos.
+  const never = screen.getByRole<HTMLInputElement>("radio", { name: /Never/ });
+  expect(never.checked).toBe(true);
+  fireEvent.click(screen.getByRole("radio", { name: "Only the last one" }));
+  for (const name of ["photo a", "photo b", "photo c"])
+    fireEvent.click(screen.getByRole("checkbox", { name }));
+  fireEvent.click(button("See a plan"));
+  await waitFor(() =>
+    expect(vi.mocked(api.createMotion).mock.calls[0]![1]).toMatchObject({
+      photoIds: ["a", "b", "c"],
+      realPhotos: "last",
+    }),
+  );
 });

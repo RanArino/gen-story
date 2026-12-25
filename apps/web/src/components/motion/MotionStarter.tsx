@@ -3,18 +3,24 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
-import type { PhotoAssetDto, SavedMotionDto } from "@gen-story/shared";
+import type {
+  MotionRealPhotosDto,
+  PhotoAssetDto,
+  SavedMotionDto,
+} from "@gen-story/shared";
 import { apiUrl } from "../../lib/api-client";
 import { storageKeyToUrl } from "../../lib/image-url";
 import styles from "./Motion.module.css";
+import { RealPhotosChoice } from "./RealPhotosChoice";
 
 export type MotionDraft = {
   start: "new" | "reuse" | "develop";
   from: string | null;
   photoIds: string[];
   line: string;
+  realPhotos: MotionRealPhotosDto;
 };
-const MAX_PHOTOS = 3;
+const MAX_PHOTOS = 12;
 
 export function MotionStarter({
   motions,
@@ -34,11 +40,14 @@ export function MotionStarter({
   const [from, setFrom] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
   const [line, setLine] = useState("");
+  const [wanted, setWanted] = useState<MotionRealPhotosDto | null>(null);
   const [sending, setSending] = useState(false);
   const photosRef = useRef<HTMLFieldSetElement>(null);
 
   const base = motions.find((m) => m.slug === from) ?? null;
   const exact = start === "reuse" && base ? base.photosNeeded : null;
+  // The motions that play once were written around the photo they end on.
+  const realPhotos = wanted ?? (exact === null ? "none" : "last");
   const limit = exact ?? MAX_PHOTOS;
   const enough = exact ? chosen.length === exact : chosen.length > 0;
 
@@ -61,7 +70,7 @@ export function MotionStarter({
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setSending(true);
-    if (await onStart({ start, from, photoIds: chosen, line })) {
+    if (await onStart({ start, from, photoIds: chosen, line, realPhotos })) {
       setChosen([]);
       setLine("");
     }
@@ -108,7 +117,10 @@ export function MotionStarter({
                 <strong>{m.title}</strong>
                 <span>{m.feeling}</span>
                 <small>
-                  {m.style} · {t("photoCount", { count: m.photosNeeded })}
+                  {m.style} ·{" "}
+                  {m.photosNeeded === null
+                    ? t("anyPhotos")
+                    : t("photoCount", { count: m.photosNeeded })}
                 </small>
                 {m.parent && (
                   <small>
@@ -185,6 +197,13 @@ export function MotionStarter({
           })}
         </div>
       </fieldset>
+
+      <RealPhotosChoice
+        legend={t(exact === null ? "chooseRealPhotos" : "chooseRealPhoto")}
+        value={realPhotos}
+        once={exact !== null}
+        onChange={setWanted}
+      />
 
       <label className={styles.line}>
         {t("line")}

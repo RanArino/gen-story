@@ -9,4 +9,5 @@
    - When does everything stop?
 4. **Colour.** A colour change is an event with a cause, never a filter.
 5. **Sound.** Each visible event has its own sound, made by the technique or the place. Plan one silence. No music.
-6. **Photos are never cut, warped or retouched.** Motion belongs to the drawings. The film ends on one whole photo, held still for at least 1.5 seconds.
+6. **Photos are never cut, warped or retouched.** Motion belongs to the drawings. The film may stay drawn from beginning to end; a real photo appears only where the creator asks for it, whole and still.
+7. **One film, one motion.** Choose a motion that suits all the photos. How does it carry one picture away and bring the next? What small thing travels through all of them? What may differ on each photo, because only that photo has it?

@@ -99,6 +99,7 @@ const motion = object({
       kind: oneOf(MOTION_PARAM_KINDS),
       picture: orNull(text),
       meaning: text,
+      part: orNull(text),
       values,
     }),
   ),
@@ -117,7 +118,30 @@ export const PLAN_SCHEMA = object({
   ...summary,
   pictures: list(picture),
 });
+/** A film that repeats one motion: the shared part once, then one entry per photo. */
+export const FILM_PLAN_SCHEMA = object({
+  slug: text,
+  ...summary,
+  scenes: list(object({ anchor: text, variation: text, prompt: text })),
+});
 export const COMPOSE_SCHEMA = motion;
+export const SCENE_SCHEMA = object({
+  anchor: text,
+  variation: text,
+  params: placement,
+});
+const corrections = list(object({ scene: integer, params: placement }));
+export const REVIEW_FILM_SCHEMA = object({
+  good: { type: "boolean" },
+  remarks: text,
+  motion: orNull(motion),
+  scenes: corrections,
+});
+export const REVIEW_SCENES_SCHEMA = object({
+  good: { type: "boolean" },
+  remarks: text,
+  scenes: corrections,
+});
 export const PLACE_SCHEMA = object({ params: placement });
 export const REVIEW_MOTION_SCHEMA = object({
   good: { type: "boolean" },

@@ -11,7 +11,8 @@ export type SavedMotionDto = {
   sound: string;
   format: "portrait" | "landscape";
   seconds: number;
-  photosNeeded: number;
+  /** Null when it is repeated for as many photos as the creator likes. */
+  photosNeeded: number | null;
   previewUrl: string | null;
   posterUrl: string | null;
 };
@@ -25,10 +26,44 @@ export type MotionPlanDto = {
     name: string;
     photoId: string;
     prompt: string;
+    /** What the AI wants to move from, and what differs on this photo. */
+    anchor: string | null;
+    variation: string | null;
     /** The finished drawing. */
     imageUrl: string | null;
     /** Earlier illustrations of the same photo that can be used instead of a new image. */
     existing: { id: string; imageUrl: string }[];
+  }[];
+};
+/** Where the real photos are shown; everywhere else the film stays drawn. */
+export type MotionRealPhotosDto = "none" | "last" | "each";
+export type MotionAdjustDto = {
+  strength: number;
+  length: number;
+  /** Null keeps the place the AI chose. */
+  focus: [x: number, y: number] | null;
+  /** Names of parts that stay still. */
+  off: string[];
+};
+/** A finished film that repeats one motion, and what a person can still change. */
+export type MotionFilmDto = {
+  width: number;
+  height: number;
+  settings: {
+    strength: number;
+    length: number;
+    realPhotos: MotionRealPhotosDto;
+  };
+  scenes: {
+    photoId: string;
+    anchor: string;
+    variation: string;
+    /** Before any adjustment. */
+    seconds: number;
+    focus: [x: number, y: number];
+    parts: { name: string; label: string }[];
+    adjust: MotionAdjustDto;
+    imageUrl: string | null;
   }[];
 };
 export type MotionPieceDto = {
@@ -38,6 +73,7 @@ export type MotionPieceDto = {
   from: string | null;
   photoIds: string[];
   line: string;
+  realPhotos: MotionRealPhotosDto;
   state:
     | "planning"
     | "planned"
@@ -56,6 +92,7 @@ export type MotionPieceDto = {
   error: string | null;
   model: string | null;
   plan: MotionPlanDto | null;
+  film: MotionFilmDto | null;
   imagesMade: number;
   /** What the AI still sees as weak in its own film. */
   remarks: string | null;

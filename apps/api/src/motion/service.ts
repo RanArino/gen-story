@@ -1,25 +1,40 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { ApplicationDependencies } from "@gen-story/application";
 import {
   applyPlacement,
+  endsOnRealPhoto,
   isMotionPieceBusy,
+  isRepeatable,
   isVisibleInSceneHistory,
+  MOTION_ADJUST_RANGE,
   motionCore,
   motionProblems,
+  motionSize,
+  NO_ADJUST,
+  REPEATABLE_PICTURES,
+  sceneMotion,
+  scenePlacementProblems,
   type Motion,
+  type MotionAdjust,
+  type MotionFilmSettings,
   type MotionPicture,
   type MotionPiece,
   type MotionPlacement,
   type MotionPlan,
+  type MotionRealPhotos,
+  type MotionScene,
+  type MotionSettings,
   type MotionStart,
 } from "@gen-story/domain";
 import {
+  joinMotionClips,
   MotionRenderError,
   photosNeeded,
+  renderMotionClip,
   renderMotionStills,
-  renderMotionVideo,
   type MotionLibrary,
+  type MotionShot,
   type SavedMotion,
 } from "@gen-story/infrastructure/motion";
 import type {
@@ -35,25 +50,33 @@ import {
   frameSheet,
   gridSheet,
   motionFormat,
+  paperSheet,
   photoSheet,
   placementSheet,
   sameShape,
   uprightJpeg,
 } from "./pictures";
 import {
-  composePrompt,
   drawingPrompt,
+  filmComposePrompt,
+  filmPlanPrompt,
+  filmReviewPrompt,
   placePrompt,
   planPrompt,
   reviewPrompt,
+  scenePrompt,
 } from "./prompts";
 import { stopped, type SqliteMotionPieceRepository } from "./repository";
 import {
   COMPOSE_SCHEMA,
+  FILM_PLAN_SCHEMA,
   PLACE_SCHEMA,
   PLAN_SCHEMA,
+  REVIEW_FILM_SCHEMA,
   REVIEW_MOTION_SCHEMA,
   REVIEW_PLACEMENT_SCHEMA,
+  REVIEW_SCENES_SCHEMA,
+  SCENE_SCHEMA,
 } from "./response-schemas";
 
 export type DrawImage = (
@@ -63,7 +86,8 @@ export type DrawImage = (
 ) => Promise<Uint8Array>;
 export type MotionRenderer = {
   stills: typeof renderMotionStills;
-  video: typeof renderMotionVideo;
+  clip: typeof renderMotionClip;
+  join: typeof joinMotionClips;
 };
 type Deps = Pick<
   ApplicationDependencies,
@@ -81,35 +105,70 @@ type Progress = {
 };
 type Run = { projectId: string; abort: AbortController; progress: Progress };
 type Sheets = Record<string, Buffer>;
+/** What is rendered: a change becomes part of the piece only when its film is finished. */
+type Take = Pick<MotionPiece, "scenes" | "settings" | "remarks"> & {
+  motion: Motion;
+};
+type Made = Take & { model: string | null };
+type Checked = { frames: Buffer[] | null; problems: string[] };
 
 const MOTION_FILES = "data/uploads/motions/";
 const MAX_CORRECTIONS = 3;
 const MAX_REVIEWS = 2;
 const REVIEW_FRAMES = 16;
+/** Photos measured by the AI at the same time. */
+const SCENES_AT_ONCE = 3;
+/** How long the finished picture stands before the film goes on or ends. */
+const HOLD = { once: 1.4, repeated: 0.9 };
 /** Mean difference per colour value that JPEG alone can cause. */
 const SAME_PICTURE = 5;
 
 /** A request the creator can correct. */
 export class MotionRequestError extends Error {}
 
+/** Plan for one motion that is repeated for every photo, as the AI returns it. */
+export type FilmPlanAnswer = Omit<MotionPlan, "pictures" | "scenes"> & {
+  scenes: { anchor: string; variation: string; prompt: string }[];
+};
+export function filmPlan({ scenes, ...plan }: FilmPlanAnswer): MotionPlan {
+  return {
+    ...plan,
+    pictures: scenes.map(({ prompt }, photo) => ({
+      name: `photo${photo + 1}`,
+      source: "drawing",
+      photo,
+      prompt,
+    })),
+    scenes: scenes.map(({ anchor, variation }) => ({ anchor, variation })),
+  };
+}
+export function filmPlanProblems(
+  { scenes }: FilmPlanAnswer,
+  photoCount: number,
+): string[] {
+  if (scenes.length !== photoCount)
+    return [`scenes needs exactly ${photoCount} entries, one per photo.`];
+  return scenes.flatMap((s, i) =>
+    s.anchor.trim() && s.variation.trim() && s.prompt.trim()
+      ? []
+      : [`Scene ${i} needs an anchor, a variation and a prompt.`],
+  );
+}
+
+const drawingOf = (pictures: MotionPicture[], photo: number) =>
+  pictures.find((p) => p.source === "drawing" && p.photo === photo);
+
 export function planProblems(
   plan: MotionPlan,
   photoCount: number,
-  base: Motion | null,
+  base: Motion,
+  realPhotos: MotionRealPhotos,
 ): string[] {
   const out: string[] = [];
-  const drawings = plan.pictures.filter((p) => p.source === "drawing");
-  if (base) {
-    const shape = (list: MotionPicture[]) =>
-      list.map((p) => `${p.name}:${p.source}`).join(", ");
-    if (shape(plan.pictures) !== shape(base.pictures))
-      out.push(`pictures must be exactly ${shape(base.pictures)}.`);
-  } else {
-    if (drawings.length < 1 || drawings.length > photoCount)
-      out.push(`Use 1 to ${photoCount} drawing(s).`);
-    if (plan.pictures.length - drawings.length !== 1)
-      out.push("Use exactly one picture with source photo.");
-  }
+  const shape = (list: MotionPicture[]) =>
+    list.map((p) => `${p.name}:${p.source}`).join(", ");
+  if (shape(plan.pictures) !== shape(base.pictures))
+    out.push(`pictures must be exactly ${shape(base.pictures)}.`);
   const names = plan.pictures.map((p) => p.name);
   if (new Set(names).size !== names.length)
     out.push("Picture names must be unique.");
@@ -124,6 +183,10 @@ export function planProblems(
   for (let i = 0; i < photoCount; i++)
     if (!plan.pictures.some((p) => p.photo === i))
       out.push(`Photo ${i} is not used.`);
+  if (realPhotos === "none")
+    for (const p of plan.pictures)
+      if (p.source === "photo" && !drawingOf(plan.pictures, p.photo))
+        out.push(`Picture "${p.name}" needs a photo that is also drawn.`);
   return out;
 }
 
@@ -142,7 +205,8 @@ export class MotionService {
     private readonly ready: () => boolean,
     private readonly renderer: MotionRenderer = {
       stills: renderMotionStills,
-      video: renderMotionVideo,
+      clip: renderMotionClip,
+      join: joinMotionClips,
     },
   ) {}
 
@@ -169,6 +233,7 @@ export class MotionService {
       from: piece.from,
       photoIds: piece.photoIds,
       line: piece.line,
+      realPhotos: piece.settings.realPhotos,
       state: piece.state,
       failedAt: piece.failedAt,
       error: piece.error,
@@ -180,8 +245,10 @@ export class MotionService {
         motion: plan.motion,
         sound: plan.sound,
         drawings: await Promise.all(
-          (drawings ?? []).map(async (p) => ({
+          (drawings ?? []).map(async (p, i) => ({
             name: p.name,
+            anchor: plan.scenes?.[i]?.anchor ?? null,
+            variation: plan.scenes?.[i]?.variation ?? null,
             photoId: piece.photoIds[p.photo]!,
             prompt: p.prompt ?? "",
             imageUrl: piece.drawings[p.name]
@@ -199,6 +266,7 @@ export class MotionService {
           })),
         ),
       },
+      film: filmDto(piece),
       imagesMade: piece.imagesMade,
       remarks: piece.remarks,
       request: piece.request,
@@ -291,6 +359,7 @@ export class MotionService {
       from: string | null;
       photoIds: string[];
       line: string;
+      realPhotos: MotionRealPhotos;
     },
   ): Promise<MotionPieceDto> {
     this.assertReady();
@@ -301,6 +370,7 @@ export class MotionService {
       throw new MotionRequestError("Choose each photo once.");
     if (
       input.start === "reuse" &&
+      !isRepeatable(base!.motion) &&
       photosNeeded(base!.motion) !== input.photoIds.length
     )
       throw new MotionRequestError(
@@ -323,6 +393,8 @@ export class MotionService {
       drawings: {},
       imagesMade: 0,
       motion: null,
+      scenes: null,
+      settings: { strength: 1, length: 1, realPhotos: input.realPhotos },
       remarks: null,
       request: null,
       videoKey: null,
@@ -389,6 +461,48 @@ export class MotionService {
     });
   }
 
+  /** The creator's own small changes. Nothing is asked of the AI; only the film is rendered. */
+  async adjust(
+    projectId: string,
+    id: string,
+    input: { settings: MotionFilmSettings; scenes: MotionAdjust[] },
+  ): Promise<MotionPieceDto> {
+    const piece = this.idle(projectId, id);
+    const { motion, scenes } = piece;
+    if (piece.state !== "ready" || !motion || !scenes)
+      throw new MotionRequestError("This film cannot be adjusted.");
+    const { width, height } = motionSize(motion.format);
+    const parts = new Set(motion.params.flatMap((p) => (p.part ? p.name : [])));
+    const within = ({ strength, length }: MotionSettings) =>
+      strength >= MOTION_ADJUST_RANGE.strength[0] &&
+      strength <= MOTION_ADJUST_RANGE.strength[1] &&
+      length >= MOTION_ADJUST_RANGE.length[0] &&
+      length <= MOTION_ADJUST_RANGE.length[1];
+    const fits = ({ focus, off, ...rest }: MotionAdjust) =>
+      within(rest) &&
+      off.every((name) => parts.has(name)) &&
+      (!focus ||
+        (focus[0] >= 0 &&
+          focus[0] <= width &&
+          focus[1] >= 0 &&
+          focus[1] <= height));
+    if (
+      input.scenes.length !== scenes.length ||
+      !within(input.settings) ||
+      !input.scenes.every(fits)
+    )
+      throw new MotionRequestError("An adjustment is out of range.");
+    return this.begin(
+      { ...piece, state: "rendering", error: null },
+      {
+        motion,
+        settings: input.settings,
+        scenes: scenes.map((s, i) => ({ ...s, adjust: input.scenes[i]! })),
+        remarks: piece.remarks,
+      },
+    );
+  }
+
   cancel(projectId: string, id: string): void {
     if (this.find(projectId, id)) this.runs.get(id)?.abort.abort();
   }
@@ -397,7 +511,6 @@ export class MotionService {
     const piece = this.idle(projectId, id);
     if (piece.savedAs || !piece.motion || !(await this.isOwnMotion(piece)))
       throw new MotionRequestError("This motion is already in the library.");
-    const first = piece.motion.pictures.find((p) => p.source === "drawing");
     const read = async (key: string | null | undefined) =>
       (key && (await this.deps.objectStorage.getObject(key))) || undefined;
     const slug = await this.library.save(
@@ -407,7 +520,7 @@ export class MotionService {
       {
         video: await read(piece.videoKey),
         poster: await read(piece.posterKey),
-        style: await read(first && piece.drawings[first.name]),
+        style: await read(Object.values(piece.drawings)[0]),
       },
     );
     this.repository.save({ ...piece, savedAs: slug });
@@ -424,6 +537,7 @@ export class MotionService {
     const own = [
       piece.videoKey,
       piece.posterKey,
+      ...clipKeys(piece.scenes),
       ...Object.values(piece.drawings),
     ];
     for (const key of own)
@@ -463,7 +577,7 @@ export class MotionService {
   }
 
   /** Registers the run before anything asynchronous, so a double click cannot start two. */
-  private begin(piece: MotionPiece): Promise<MotionPieceDto> {
+  private begin(piece: MotionPiece, take?: Take): Promise<MotionPieceDto> {
     if ([...this.runs.values()].some((r) => r.projectId === piece.projectId))
       throw new MotionRequestError(
         "Another film of this project is being made.",
@@ -476,17 +590,29 @@ export class MotionService {
     this.runs.set(piece.id, run);
     this.repository.save(piece);
     const dto = this.pieceDto(piece);
-    void this.work(piece, run).finally(() => this.runs.delete(piece.id));
+    void this.work(piece, run, take).finally(() => this.runs.delete(piece.id));
     return dto;
   }
 
-  private async work(start: MotionPiece, run: Run): Promise<void> {
+  private async work(
+    start: MotionPiece,
+    run: Run,
+    given?: Take,
+  ): Promise<void> {
     let piece = start;
     const { signal } = run.abort;
     const save = (change: Partial<MotionPiece>) => {
       piece = { ...piece, ...change };
       this.repository.save(piece);
       return piece;
+    };
+    /** Files of this run that no finished film uses yet. */
+    const fresh = new Set<string>();
+    const put = async (name: string, body: Uint8Array, contentType: string) => {
+      const key = `${this.folder(piece)}${name}`;
+      await this.deps.objectStorage.putObject({ key, body, contentType });
+      fresh.add(key);
+      return key;
     };
     try {
       if (piece.state === "planning") {
@@ -499,46 +625,93 @@ export class MotionService {
         signal.throwIfAborted();
         save({ state: "composing" });
       }
-      const sheets = await this.sheets(piece);
-      let next = piece.motion;
-      let { remarks } = piece;
+      const sheets = await this.sheets(
+        piece,
+        (given ?? piece).settings.realPhotos,
+      );
+      let take: Take;
       if (piece.state === "composing") {
-        const made = await this.compose(piece, sheets, run);
-        ({ motion: next, remarks } = made);
+        const { model, ...made } = await this.compose(piece, sheets, run);
+        take = made;
         // A change to a finished film replaces it only after the new film is rendered.
-        save({
-          state: "rendering",
-          model: made.model,
-          ...(piece.videoKey ? {} : { motion: next, remarks }),
+        save({ state: "rendering", model, ...(piece.videoKey ? {} : made) });
+      } else
+        take = given ?? {
+          motion: piece.motion!,
+          scenes: piece.scenes,
+          settings: piece.settings,
+          remarks: piece.remarks,
+        };
+      run.progress = { step: "render", done: null };
+      const stamp = Date.now();
+      const shots = shotsOf(take, sheets);
+      const hashes = shots.map(shotHash);
+      const keep = (i: number) => {
+        const clip = take.scenes?.[i]?.clip;
+        return clip?.hash === hashes[i] ? clip : null;
+      };
+      const waiting = shots.filter((_, i) => !keep(i)).length;
+      let rendered = 0;
+      const clips: NonNullable<MotionScene["clip"]>[] = [];
+      for (const [i, shot] of shots.entries()) {
+        const same = keep(i);
+        if (same) {
+          clips.push(same);
+          continue;
+        }
+        const clip = await this.alone(() =>
+          this.renderer.clip(shot, {
+            signal,
+            onProgress: (done) =>
+              (run.progress = {
+                step: "render",
+                done: (rendered + done) / waiting,
+              }),
+          }),
+        );
+        rendered++;
+        clips.push({
+          hash: hashes[i]!,
+          videoKey: await put(
+            `clip-${stamp}-${i}.mp4`,
+            clip.video,
+            "video/mp4",
+          ),
+          posterKey: await put(
+            `clip-${stamp}-${i}.jpg`,
+            clip.poster,
+            "image/jpeg",
+          ),
         });
       }
-      run.progress = { step: "render", done: null };
-      const film = await this.alone(() =>
-        this.renderer.video(next!, sheets, {
-          signal,
-          onProgress: (done) => (run.progress = { step: "render", done }),
-        }),
+      const read = async (key: string) => {
+        const body = await this.deps.objectStorage.getObject(key);
+        if (!body) throw new Error("A rendered scene is missing.");
+        return body;
+      };
+      const video = await this.renderer.join(
+        await Promise.all(clips.map((c) => read(c.videoKey))),
+        shots,
       );
-      const stamp = Date.now();
-      const videoKey = `${this.folder(piece)}film-${stamp}.mp4`;
-      const posterKey = `${this.folder(piece)}poster-${stamp}.jpg`;
-      const put = (key: string, body: Uint8Array, contentType: string) =>
-        this.deps.objectStorage.putObject({ key, body, contentType });
-      await put(videoKey, film.video, "video/mp4");
-      await put(posterKey, film.poster, "image/jpeg");
-      const old = [piece.videoKey, piece.posterKey];
+      const poster = await read(clips.at(-1)!.posterKey);
+      const videoKey = await put(`film-${stamp}.mp4`, video, "video/mp4");
+      const posterKey = await put(`poster-${stamp}.jpg`, poster, "image/jpeg");
+      signal.throwIfAborted();
+      const old = [piece.videoKey, piece.posterKey, ...clipKeys(piece.scenes)];
       save({
+        ...take,
+        scenes: take.scenes?.map((s, i) => ({ ...s, clip: clips[i]! })) ?? null,
         state: "ready",
-        motion: next,
-        remarks,
         request: null,
         videoKey,
         posterKey,
-        // The saved skill keeps the earlier version; the changed one can be saved too.
-        savedAs: piece.videoKey ? null : piece.savedAs,
+        // A saved motion keeps its earlier version; one the AI changed can be saved too.
+        savedAs: piece.request ? null : piece.savedAs,
       });
-      for (const key of old)
-        if (key) await this.deps.objectStorage.deleteObject(key);
+      const used = new Set([videoKey, posterKey, ...clipKeys(piece.scenes)]);
+      for (const key of [...old, ...fresh])
+        if (key && !used.has(key))
+          await this.deps.objectStorage.deleteObject(key);
     } catch (error) {
       const text = signal.aborted
         ? "Stopped."
@@ -549,7 +722,11 @@ export class MotionService {
       // Rendering a faulty motion again cannot help; it has to be written again.
       if (error instanceof MotionRenderError)
         piece = { ...piece, state: "composing" };
-      this.repository.save(stopped(piece, text.slice(0, 2000)));
+      if (piece.state !== "ready") {
+        this.repository.save(stopped(piece, text.slice(0, 2000)));
+        for (const key of fresh)
+          await this.deps.objectStorage.deleteObject(key).catch(() => {});
+      }
     }
   }
 
@@ -578,7 +755,9 @@ export class MotionService {
     photos: Buffer[],
   ): Promise<Motion["format"]> {
     const base = piece.start === "reuse" ? await this.base(piece) : null;
-    return base?.motion.format ?? motionFormat(photos.at(-1)!);
+    return base && !isRepeatable(base.motion)
+      ? base.motion.format
+      : motionFormat(photos.at(-1)!);
   }
 
   private async plan(piece: MotionPiece, signal: AbortSignal) {
@@ -587,7 +766,11 @@ export class MotionService {
     if (piece.from && !base)
       throw new Error("The saved motion is no longer available.");
     const format = await this.format(piece, photos);
-    const prompt = planPrompt(piece, base, await this.library.list(), format);
+    const once =
+      piece.start === "reuse" && !isRepeatable(base!.motion) ? base! : null;
+    const prompt = once
+      ? planPrompt(piece, once, format)
+      : filmPlanPrompt(piece, base, await this.library.list(), format);
     const images = await Promise.all(
       photos.map(async (p) => filmSized(await photoSheet(p, format), format)),
     );
@@ -595,19 +778,27 @@ export class MotionService {
     for (let attempt = 0; attempt < 2; attempt++) {
       const answer = await this.agent.ask({
         task: "plan",
-        schema: PLAN_SCHEMA,
+        schema: once ? PLAN_SCHEMA : FILM_PLAN_SCHEMA,
         images,
         signal,
         prompt: problems.length
           ? `${prompt}\n\nYour last plan had these problems. Correct them:\n${problems.join("\n")}`
           : prompt,
       });
-      const plan = answer.value as MotionPlan;
-      problems = planProblems(
-        plan,
-        photos.length,
-        piece.start === "reuse" ? base!.motion : null,
-      );
+      let plan: MotionPlan;
+      if (once) {
+        plan = { ...(answer.value as MotionPlan), scenes: null };
+        problems = planProblems(
+          plan,
+          photos.length,
+          once.motion,
+          piece.settings.realPhotos,
+        );
+      } else {
+        const film = answer.value as FilmPlanAnswer;
+        plan = filmPlan(film);
+        problems = filmPlanProblems(film, photos.length);
+      }
       if (!problems.length) return { plan, model: answer.model };
     }
     throw new Error(`The plan could not be used: ${problems.join(" ")}`);
@@ -658,30 +849,299 @@ export class MotionService {
     }
   }
 
-  private async sheets(piece: MotionPiece): Promise<Sheets> {
+  /** The pictures each turn of the film is made of; one turn when the motion is not repeated. */
+  private async sheets(
+    piece: MotionPiece,
+    realPhotos: MotionRealPhotos,
+  ): Promise<Sheets[]> {
     const photos = await this.photos(piece);
     const format = await this.format(piece, photos);
-    const out: Sheets = {};
-    for (const picture of piece.plan!.pictures) {
-      const photo = photos[picture.photo]!;
+    const whole = await Promise.all(photos.map((p) => photoSheet(p, format)));
+    const { pictures, scenes } = piece.plan!;
+    const own: Sheets = {};
+    for (const picture of pictures) {
       if (picture.source === "photo") {
-        out[picture.name] = await photoSheet(photo, format);
+        own[picture.name] = whole[picture.photo]!;
         continue;
       }
       const key = piece.drawings[picture.name];
       const body = key && (await this.deps.objectStorage.getObject(key));
       if (!body) throw new Error(`The drawing "${picture.name}" is missing.`);
       const forMotion = key.startsWith(MOTION_FILES);
-      out[picture.name] = await drawingSheet(
+      own[picture.name] = await drawingSheet(
         body,
         format,
-        forMotion ? null : photo,
+        forMotion ? null : photos[picture.photo]!,
       );
     }
-    return out;
+    // Without a real photo the motion runs unchanged and arrives at the drawing instead.
+    if (!scenes) {
+      if (!endsOnRealPhoto(realPhotos, 0, 1))
+        for (const picture of pictures)
+          if (picture.source === "photo")
+            own[picture.name] = own[drawingOf(pictures, picture.photo)!.name]!;
+      return [own];
+    }
+    const ends = pictures.map((picture, i) =>
+      endsOnRealPhoto(realPhotos, i, pictures.length)
+        ? whole[i]!
+        : own[picture.name]!,
+    );
+    const paper = await paperSheet(format);
+    return pictures.map((picture, i) => ({
+      earlier: ends[i - 1] ?? paper,
+      drawing: own[picture.name]!,
+      photo: ends[i]!,
+    }));
   }
 
-  private async compose(piece: MotionPiece, sheets: Sheets, run: Run) {
+  private async compose(
+    piece: MotionPiece,
+    sheets: Sheets[],
+    run: Run,
+  ): Promise<Made> {
+    return piece.plan!.scenes
+      ? this.composeFilm(piece, sheets, run)
+      : this.composeOnce(piece, sheets[0]!, run);
+  }
+
+  /** One motion for the whole film; the AI then finds its place on every photo. */
+  private async composeFilm(
+    piece: MotionPiece,
+    sheets: Sheets[],
+    run: Run,
+  ): Promise<Made> {
+    const { signal } = run.abort;
+    const plan = piece.plan!;
+    const base = await this.base(piece);
+    const { realPhotos } = piece.settings;
+    const originals = await this.photos(piece);
+    const format = await this.format(piece, originals);
+    const photos = await Promise.all(
+      originals.map((p) => photoSheet(p, format)),
+    );
+    // Written on a photo that follows another one, so the way from photo to photo is tried too.
+    const lead = Math.min(1, sheets.length - 1);
+    const { title, feeling, style, motion: moves, sound } = plan;
+    const complete = (value: Motion): Motion => ({
+      ...value,
+      ...{ title, feeling, style, motion: moves, sound },
+      version: 1,
+      format,
+      pictures: REPEATABLE_PICTURES.map((p) => ({
+        ...p,
+        photo: 0,
+        prompt: p.source === "drawing" ? plan.pictures[lead]!.prompt : null,
+      })),
+    });
+    const perScene = Math.max(3, Math.min(8, Math.round(24 / sheets.length)));
+    const imagesFor = async (scene: number) => {
+      const { earlier, drawing } = sheets[scene]!;
+      return Promise.all([
+        filmSized(drawing!, format),
+        gridSheet(drawing!, format),
+        filmSized(photos[scene]!, format),
+        filmSized(earlier!, format),
+      ]);
+    };
+    const names = [
+      'drawing "drawing"',
+      'drawing "drawing" with the coordinate grid',
+      "the real photo",
+      'picture "earlier", on the screen when this turn begins',
+    ];
+    const checkScene = (
+      film: Motion,
+      scene: MotionScene,
+      i: number,
+      photo?: Buffer,
+    ) =>
+      this.check(
+        sceneMotion(film, scene, piece.settings).motion,
+        sheets[i]!,
+        signal,
+        perScene,
+        photo,
+      );
+
+    let { model } = piece;
+    let film: Motion;
+    let scenes: MotionScene[];
+    let frames: Buffer[][];
+    if (piece.request && piece.motion && piece.scenes) {
+      ({ motion: film, scenes } = {
+        motion: piece.motion,
+        scenes: piece.scenes,
+      });
+      frames = [];
+      for (const [i, scene] of scenes.entries()) {
+        const checked = await checkScene(film, scene, i);
+        if (!checked.frames) throw new Error(checked.problems.join(" "));
+        frames.push(checked.frames);
+      }
+    } else {
+      const made: { scene: MotionScene; frames: Buffer[] }[] = [];
+      const add = (i: number, answer: SceneAnswer, shown: Buffer[]) =>
+        (made[i] = {
+          scene: {
+            picture: plan.pictures[i]!.name,
+            ...answer,
+            adjust: NO_ADJUST,
+            clip: null,
+          },
+          frames: shown,
+        });
+      if (piece.start === "reuse") {
+        if (!base) throw new Error("The saved motion is no longer available.");
+        film = complete(base.motion);
+      } else {
+        const library = await this.library.list();
+        const example =
+          (base && isRepeatable(base.motion) ? base : null) ??
+          library.find((m) => m.builtIn && isRepeatable(m.motion));
+        if (!example) throw new Error("No example motion is installed.");
+        const written = await this.untilValid({
+          task: "compose",
+          schema: COMPOSE_SCHEMA,
+          prompt: filmComposePrompt({
+            ...{ piece, plan, lead, format, example, base, realPhotos },
+            images: names,
+          }),
+          images: await imagesFor(lead),
+          sheets: sheets[lead]!,
+          photo: photos[lead]!,
+          run,
+          frames: perScene,
+          build: (value) => complete(value as Motion),
+        });
+        ({ motion: film, model } = written);
+        add(
+          lead,
+          { ...plan.scenes![lead]!, params: placedParams(film) },
+          written.frames,
+        );
+      }
+      const waiting = sheets.map((_, i) => i).filter((i) => !made[i]);
+      const count = waiting.length;
+      const next = async (): Promise<void> => {
+        const i = waiting.shift();
+        if (i === undefined) return;
+        let answer: SceneAnswer;
+        const placed = await this.untilValid({
+          task: "place",
+          schema: SCENE_SCHEMA,
+          prompt: scenePrompt({ film, plan, scene: i, images: names }),
+          images: await imagesFor(i),
+          sheets: sheets[i]!,
+          run,
+          frames: perScene,
+          done: () => (count - waiting.length - 1) / count,
+          build: (value) => {
+            answer = value as SceneAnswer;
+            const problems = scenePlacementProblems(film, answer.params);
+            if (problems.length) throw new Error(problems.join("\n"));
+            return sceneMotion(
+              film,
+              { params: answer.params, adjust: NO_ADJUST },
+              piece.settings,
+            ).motion;
+          },
+        });
+        model = placed.model;
+        add(i, answer!, placed.frames);
+        await next();
+      };
+      const ends = await Promise.allSettled(
+        Array.from({ length: SCENES_AT_ONCE }, () =>
+          next().catch((error: unknown) => {
+            // The film cannot be finished, so no further photo is sent to the AI.
+            waiting.length = 0;
+            throw error;
+          }),
+        ),
+      );
+      const failed = ends.find((e) => e.status === "rejected");
+      if (failed) throw failed.reason;
+      scenes = made.map((m) => m.scene);
+      frames = made.map((m) => m.frames);
+    }
+
+    // The author looks at real frames of all photos side by side before the creator does.
+    const placementOnly = piece.start === "reuse" && !piece.request;
+    let remarks: string | null = null;
+    for (let round = 0; round < MAX_REVIEWS; round++) {
+      run.progress = { step: "check", done: null };
+      const images = [await frameSheet(frames.flat(), perScene)];
+      const shown = ["frames of the film"];
+      for (const [i, scene] of scenes.entries()) {
+        const { motion } = sceneMotion(film, scene, piece.settings);
+        const sheet = await placementSheet(
+          sheets[i]!.drawing!,
+          motion,
+          "drawing",
+        );
+        if (!sheet) continue;
+        shown.push(`placement on scene ${i}`);
+        images.push(sheet);
+      }
+      const request = round === 0 ? piece.request : null;
+      const answer = await this.agent.ask({
+        task: "review",
+        prompt: filmReviewPrompt({
+          ...{ film, scenes, placementOnly, request, realPhotos },
+          images: shown,
+          times: reviewTimes(film, perScene),
+        }),
+        schema: placementOnly ? REVIEW_SCENES_SCHEMA : REVIEW_FILM_SCHEMA,
+        images,
+        signal,
+      });
+      model = answer.model;
+      const review = answer.value as FilmReview;
+      remarks = review.remarks.trim() || null;
+      const corrected = review.scenes.filter((s) => s.params.length);
+      const changed = Boolean(review.motion) || corrected.length > 0;
+      if (request && !changed)
+        throw new Error("The AI made no change. Describe it another way.");
+      if ((review.good && !request) || !changed) break;
+      const nextFilm = review.motion ? complete(review.motion) : film;
+      const nextScenes = correctScenes(nextFilm, scenes, corrected);
+      const nextFrames: Buffer[][] = [];
+      const problems: string[] = [];
+      for (const [i, scene] of nextScenes.entries()) {
+        if (!review.motion && scene === scenes[i]) {
+          nextFrames.push(frames[i]!);
+          continue;
+        }
+        const wrong = scenePlacementProblems(nextFilm, scene.params);
+        const checked: Checked = wrong.length
+          ? { frames: null, problems: wrong }
+          : await checkScene(
+              nextFilm,
+              scene,
+              i,
+              review.motion ? photos[i] : undefined,
+            );
+        problems.push(...checked.problems);
+        if (!checked.frames) break;
+        nextFrames.push(checked.frames);
+      }
+      if (nextFrames.length < scenes.length) {
+        // A failed correction must not lose a version that works.
+        if (request) throw new Error(problems.join(" "));
+        break;
+      }
+      [film, scenes, frames] = [nextFilm, nextScenes, nextFrames];
+    }
+    return { motion: film, scenes, settings: piece.settings, remarks, model };
+  }
+
+  /** A saved motion that uses its photos in one go, or a change to such a film. */
+  private async composeOnce(
+    piece: MotionPiece,
+    sheets: Sheets,
+    run: Run,
+  ): Promise<Made> {
     const { signal } = run.abort;
     const plan = piece.plan!;
     const base = await this.base(piece);
@@ -712,6 +1172,7 @@ export class MotionService {
       if (!checked.frames) throw new Error(checked.problems.join(" "));
       frames = checked.frames;
     } else {
+      if (!base) throw new Error("The saved motion is no longer available.");
       const names: string[] = [];
       const images: Buffer[] = [];
       for (const [name, sheet] of Object.entries(sheets)) {
@@ -721,55 +1182,25 @@ export class MotionService {
         names.push(`drawing "${name}" with the coordinate grid`);
         images.push(await gridSheet(sheet, format));
       }
-      if (piece.start === "reuse") {
-        if (!base) throw new Error("The saved motion is no longer available.");
-        const placed = applyPlacement(
-          { ...base.motion, ...texts },
-          { params: [] },
-          plan.pictures,
-        );
-        const prompt = placePrompt({
-          piece,
-          base,
-          motion: placed,
-          images: names,
-        });
-        ({ motion, frames, model } = await this.untilValid(
-          "place",
-          PLACE_SCHEMA,
-          prompt,
-          images,
-          sheets,
-          run,
-          (value) =>
-            applyPlacement(placed, value as MotionPlacement, plan.pictures),
-        ));
-      } else {
-        const library = await this.library.list();
-        const example = base ?? library.find((m) => m.builtIn) ?? library[0];
-        if (!example) throw new Error("No example motion is installed.");
-        const prompt = composePrompt({
-          piece,
-          plan,
-          format,
-          images: names,
-          example,
-          base,
-        });
-        ({ motion, frames, model } = await this.untilValid(
-          "compose",
-          COMPOSE_SCHEMA,
-          prompt,
-          images,
-          sheets,
-          run,
-          complete,
-        ));
-      }
+      const placed = applyPlacement(
+        { ...base.motion, ...texts },
+        { params: [] },
+        plan.pictures,
+      );
+      ({ motion, frames, model } = await this.untilValid({
+        task: "place",
+        schema: PLACE_SCHEMA,
+        prompt: placePrompt({ piece, base, motion: placed, images: names }),
+        images,
+        sheets,
+        run,
+        build: (value) =>
+          applyPlacement(placed, value as MotionPlacement, plan.pictures),
+      }));
     }
 
     // The author looks at real frames before the creator does.
-    const placementOnly = piece.start === "reuse" && !piece.request;
+    const placementOnly = !piece.request;
     let remarks: string | null = null;
     for (let round = 0; round < MAX_REVIEWS; round++) {
       run.progress = { step: "check", done: null };
@@ -790,6 +1221,7 @@ export class MotionService {
           times: reviewTimes(motion),
           placementOnly,
           request,
+          realPhotos: piece.settings.realPhotos,
         }),
         schema: placementOnly ? REVIEW_PLACEMENT_SCHEMA : REVIEW_MOTION_SCHEMA,
         images,
@@ -825,35 +1257,45 @@ export class MotionService {
         frames: checked.frames,
       });
     }
-    return { motion, remarks, model };
+    return { motion, scenes: null, settings: piece.settings, remarks, model };
   }
 
   /** Asks, checks by really rendering, and sends concrete faults back to the author. */
-  private async untilValid(
-    task: "compose" | "place",
-    schema: Record<string, unknown>,
-    prompt: string,
-    images: Buffer[],
-    sheets: Sheets,
-    run: Run,
-    build: (value: unknown) => Motion,
-  ): Promise<{ motion: Motion; frames: Buffer[]; model: string }> {
+  private async untilValid(input: {
+    task: "compose" | "place";
+    schema: Record<string, unknown>;
+    prompt: string;
+    images: Buffer[];
+    sheets: Sheets;
+    /** Given when shaders are written: they must also arrive at the real photo. */
+    photo?: Buffer;
+    run: Run;
+    frames?: number;
+    /** Share of the film that is already placed. */
+    done?: () => number;
+    build: (value: unknown) => Motion;
+  }): Promise<{ motion: Motion; frames: Buffer[]; model: string }> {
+    const { task, schema, prompt, images, sheets, run, build } = input;
+    const { signal } = run.abort;
     let correction = "";
     let problems: string[] = [];
     for (let attempt = 0; attempt <= MAX_CORRECTIONS; attempt++) {
-      run.progress = { step: "write", done: null };
+      signal.throwIfAborted();
+      run.progress = { step: "write", done: input.done?.() ?? null };
       const answer = await this.agent.ask({
         task,
         schema,
         images,
-        signal: run.abort.signal,
+        signal,
         prompt: prompt + correction,
       });
-      run.progress = { step: "check", done: null };
+      if (!input.done) run.progress = { step: "check", done: null };
       const checked = await this.tryMotion(
         () => build(answer.value),
         sheets,
-        run.abort.signal,
+        signal,
+        input.frames,
+        input.photo,
       );
       if (checked.frames)
         return {
@@ -873,7 +1315,9 @@ export class MotionService {
     build: () => Motion,
     sheets: Sheets,
     signal: AbortSignal,
-  ): Promise<{ motion?: Motion; frames: Buffer[] | null; problems: string[] }> {
+    frames?: number,
+    photo?: Buffer,
+  ): Promise<Checked & { motion?: Motion }> {
     let motion: Motion;
     try {
       motion = build();
@@ -883,42 +1327,70 @@ export class MotionService {
         problems: [error instanceof Error ? error.message : String(error)],
       };
     }
-    return { motion, ...(await this.check(motion, sheets, signal)) };
+    return {
+      motion,
+      ...(await this.check(motion, sheets, signal, frames, photo)),
+    };
   }
 
   private async check(
     motion: Motion,
     sheets: Sheets,
     signal: AbortSignal,
-  ): Promise<{ frames: Buffer[] | null; problems: string[] }> {
+    frames?: number,
+    photo?: Buffer,
+  ): Promise<Checked> {
     const problems = motionProblems(motion);
     if (problems.length) return { frames: null, problems };
-    const holds = [motion.seconds - 1.4, motion.seconds - 0.05];
+    const repeated = isRepeatable(motion);
+    const end = motion.seconds;
+    const photos = motion.pictures
+      .filter((p) => p.source === "photo")
+      .map((p) => sheets[p.name]!);
+    const hold = repeated ? HOLD.repeated : HOLD.once;
+    const exact = [
+      ...(repeated
+        ? [{ at: 0, what: "pic_earlier", pictures: [sheets.earlier!] }]
+        : []),
+      ...[end - hold, end - 0.05].map((at) => ({
+        at,
+        what: "the photo",
+        pictures: photos,
+      })),
+    ];
     try {
       const all = await this.alone(() =>
         this.renderer.stills(
           motion,
           sheets,
-          [...reviewTimes(motion), ...holds],
+          [...reviewTimes(motion, frames), ...exact.map((e) => e.at)],
           signal,
         ),
       );
-      const photos = motion.pictures.filter((p) => p.source === "photo");
-      for (const [i, frame] of all.slice(-holds.length).entries()) {
-        const apart = Math.min(
-          ...(await Promise.all(
-            photos.map((p) => difference(frame, sheets[p.name]!)),
+      const shown = all.slice(0, -exact.length);
+      const seen = all.slice(-exact.length);
+      // A film that stays drawn cannot show that the motion misses a real photo, and the
+      // creator may ask for one later.
+      if (photo && !sheets.photo!.equals(photo)) {
+        const at = end - hold;
+        const real = { ...sheets, photo };
+        seen.push(
+          ...(await this.alone(() =>
+            this.renderer.stills(motion, real, [at], signal),
           )),
+        );
+        exact.push({ at, what: "pic_photo", pictures: [photo] });
+      }
+      for (const [i, { at, what, pictures }] of exact.entries()) {
+        const apart = Math.min(
+          ...(await Promise.all(pictures.map((p) => difference(seen[i]!, p)))),
         );
         if (apart > SAME_PICTURE)
           problems.push(
-            `At ${holds[i]!.toFixed(2)} s the screen must be exactly the whole photo (zoom 1, no tint, no grain), but it differs by ${apart.toFixed(1)} of 255 on average.`,
+            `At ${at.toFixed(2)} s the screen must be exactly ${what}, whole (zoom 1, no tint, no grain), but it differs by ${apart.toFixed(1)} of 255 on average.`,
           );
       }
-      return {
-        frames: problems.length ? null : all.slice(0, -holds.length),
-        problems,
-      };
+      return { frames: problems.length ? null : shown, problems };
     } catch (error) {
       signal.throwIfAborted();
       if (error instanceof MotionRenderError)
@@ -929,12 +1401,110 @@ export class MotionService {
 }
 
 /** Evenly spread moments, from just after the start to just before the end. */
-export function reviewTimes(motion: Motion): number[] {
+export function reviewTimes(motion: Motion, count = REVIEW_FRAMES): number[] {
   return Array.from(
-    { length: REVIEW_FRAMES },
-    (_, i) =>
-      Math.round(((i + 0.5) / REVIEW_FRAMES) * motion.seconds * 100) / 100,
+    { length: count },
+    (_, i) => Math.round(((i + 0.5) / count) * motion.seconds * 100) / 100,
   );
+}
+
+type SceneAnswer = Pick<MotionScene, "anchor" | "variation" | "params">;
+type FilmReview = {
+  good: boolean;
+  remarks: string;
+  motion?: Motion | null;
+  scenes: { scene: number; params: MotionPlacement["params"] }[];
+};
+const placedParams = (motion: Motion): MotionPlacement["params"] =>
+  motion.params
+    .filter((p) => p.picture !== null || p.kind === "track")
+    .map(({ name, values }) => ({ name, values }));
+
+/** New measurements for single photos. A scene nothing changes in is returned as it is. */
+export function correctScenes(
+  film: Motion,
+  scenes: MotionScene[],
+  corrections: FilmReview["scenes"],
+): MotionScene[] {
+  const names = placedParams(film);
+  return scenes.map((scene, i) => {
+    const news = corrections
+      .filter((c) => c.scene === i)
+      .flatMap((c) => c.params);
+    const known = new Set(scene.params.map((p) => p.name));
+    if (!news.length && names.every((p) => known.has(p.name))) return scene;
+    const values = new Map(
+      [...scene.params, ...news].map((p) => [p.name, p.values]),
+    );
+    const asked = new Set(news.map((p) => p.name));
+    return {
+      ...scene,
+      params: [
+        ...names.map((p) => ({
+          name: p.name,
+          values: values.get(p.name) ?? p.values,
+        })),
+        // Kept so that a name the film does not have is reported.
+        ...news.filter((p) => !names.some((n) => n.name === p.name)),
+      ],
+      // A requested new place replaces the one set by hand.
+      adjust: asked.has("focus")
+        ? { ...scene.adjust, focus: null }
+        : scene.adjust,
+    };
+  });
+}
+
+function shotsOf(take: Take, sheets: Sheets[]): MotionShot[] {
+  return sheets.map((pictures, i) => {
+    const scene = take.scenes?.[i];
+    return scene
+      ? { pictures, ...sceneMotion(take.motion, scene, take.settings) }
+      : { pictures, motion: take.motion, seconds: take.motion.seconds };
+  });
+}
+/** Equal for two shots that look the same; sound is laid over the joined film. */
+function shotHash({ motion, pictures, seconds }: MotionShot): string {
+  const { common, passes, maps, params, format } = motion;
+  const hash = createHash("sha256").update(
+    JSON.stringify([
+      ...[common, passes, maps, format, seconds, motion.seconds],
+      params.map((p) => [p.name, p.kind, p.values]),
+    ]),
+  );
+  for (const name of Object.keys(pictures).sort()) hash.update(pictures[name]!);
+  return hash.digest("hex");
+}
+const clipKeys = (scenes: MotionScene[] | null) =>
+  (scenes ?? []).flatMap((s) =>
+    s.clip ? [s.clip.videoKey, s.clip.posterKey] : [],
+  );
+
+function filmDto(piece: MotionPiece): MotionPieceDto["film"] {
+  const { motion, scenes, settings } = piece;
+  if (piece.state !== "ready" || !motion || !scenes) return null;
+  return {
+    ...motionSize(motion.format),
+    settings,
+    scenes: scenes.map((scene, i) => {
+      const values = new Map(scene.params.map((p) => [p.name, p.values]));
+      const [x = 0, y = 0] = values.get("focus")?.[0] ?? [];
+      return {
+        photoId: piece.photoIds[i]!,
+        anchor: scene.anchor,
+        variation: scene.variation,
+        seconds: motion.seconds,
+        focus: [x, y],
+        parts: motion.params.flatMap((p) =>
+          p.part && values.get(p.name)?.length
+            ? [{ name: p.name, label: p.part }]
+            : [],
+        ),
+        adjust: scene.adjust,
+        imageUrl: scene.clip && `/files/${scene.clip.posterKey}`,
+      };
+    }),
+  };
 }
 
 function savedDto(saved: SavedMotion): SavedMotionDto {
@@ -953,7 +1523,7 @@ function savedDto(saved: SavedMotion): SavedMotionDto {
     sound: motion.sound,
     format: motion.format,
     seconds: motion.seconds,
-    photosNeeded: photosNeeded(motion),
+    photosNeeded: isRepeatable(motion) ? null : photosNeeded(motion),
     previewUrl: saved.hasPreview ? file("preview.mp4") : null,
     posterUrl: saved.hasPreview ? file("preview.jpg") : null,
   };

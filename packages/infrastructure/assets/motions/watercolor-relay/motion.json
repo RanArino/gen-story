@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "title": "水がつなぐ",
+  "feeling": "見てきた景色が、次の景色へにじんでいく",
+  "style": "透明水彩",
+  "motion": "前の写真が水でほどけ、次の景色が水彩でにじみ出る。風に乗った短冊が、どの写真も旅をする",
+  "sound": "水、草の風、川、灯り、風鈴",
+  "format": "portrait",
+  "seconds": 8.4,
+  "pictures": [
+    {"name":"earlier","source":"before","photo":0,"prompt":null},
+    {"name":"drawing","source":"drawing","photo":0,"prompt":"Paint it as a transparent watercolor on textured cold-pressed paper: light pencil underdrawing still visible, layered washes, soft wet-in-wet edges, granulating pigment. Keep the light and the hour of the photo; lamps and windows, if any, glow warm."},
+    {"name":"photo","source":"photo","photo":0,"prompt":null}
+  ],
+  "params": [
+    {"name":"water","kind":"cue","picture":null,"meaning":"Clear water touches the focus and loosens the earlier picture.","values":[[0.35]]},
+    {"name":"wind","kind":"cue","picture":null,"meaning":"Wind starts.","values":[[2.2]]},
+    {"name":"waterEnd","kind":"cue","picture":null,"meaning":"The colours have run in and dried.","values":[[3.4]]},
+    {"name":"lights","kind":"cue","picture":null,"meaning":"The first lamp; all are lit when the slip arrives.","values":[[3.5]]},
+    {"name":"arrive","kind":"cue","picture":null,"meaning":"The slip arrives at the focus and what hangs starts to swing.","values":[[5.4]]},
+    {"name":"real","kind":"cue","picture":null,"meaning":"The photo comes up from the focus.","values":[[5.8]]},
+    {"name":"realEnd","kind":"cue","picture":null,"meaning":"The photo is complete and stays still.","values":[[7.2]]},
+    {"name":"paper","kind":"color","picture":null,"meaning":"Colour of the paper.","values":[[0.965,0.952,0.925]]},
+    {"name":"strength","kind":"number","picture":null,"meaning":"Multiplies wind, water, swinging and light.","values":[[1]]},
+    {
+      "name": "focus",
+      "kind": "point",
+      "picture": "drawing",
+      "meaning": "The one place this photo is about. The water starts here, the slip lands here and the photo comes up from here.",
+      "values": [[1010,1050]]
+    },
+    {
+      "name": "sway",
+      "kind": "areas",
+      "picture": "drawing",
+      "meaning": "Grass, crops, leaves or cloth that show gusts.",
+      "values": [[0,0,170,0,120,330,0,380],[130,740,940,1130,945,1060,140,728]],
+      "part": "草や葉"
+    },
+    {"name":"sky","kind":"areas","picture":"drawing","meaning":"Open sky with clouds, without buildings, wires or branches in it.","values":[],"part":"空と雲"},
+    {"name":"river","kind":"areas","picture":"drawing","meaning":"Moving water. Only the water itself.","values":[],"part":"水の流れ"},
+    {"name":"flowFrom","kind":"point","picture":"drawing","meaning":"Where the water comes from. Any point when there is no water.","values":[[0,0]]},
+    {"name":"flowTo","kind":"point","picture":"drawing","meaning":"Where it goes. Any other point when there is no water.","values":[[100,0]]},
+    {
+      "name": "swing",
+      "kind": "areas",
+      "picture": "drawing",
+      "meaning": "What hangs and can swing: chimes, noren, flags, paper lanterns.",
+      "values": [[100,688,1080,965,1080,1100,100,718]],
+      "part": "吊るされたもの"
+    },
+    {
+      "name": "lamps",
+      "kind": "points",
+      "picture": "drawing",
+      "meaning": "Every lamp and lit window: x, y, glow radius, in lighting order. Only where glowing lamps are what the photo is about; leave it empty for street lamps by day or at sunset.",
+      "values": [
+        [58,607,70],
+        [165,337,40],
+        [193,301,42],
+        [228,253,48],
+        [275,193,58],
+        [305,152,64],
+        [345,458,56],
+        [338,105,72],
+        [372,390,58],
+        [405,432,62],
+        [380,52,82],
+        [440,348,70],
+        [482,397,72],
+        [535,455,76],
+        [535,297,84],
+        [595,347,90],
+        [672,412,96],
+        [672,215,108],
+        [755,275,122],
+        [868,350,134],
+        [878,95,144],
+        [1030,150,170]
+      ],
+      "part": "灯り"
+    },
+    {
+      "name": "slip",
+      "kind": "track",
+      "picture": "drawing",
+      "meaning": "Flight of the paper slip: seconds, x, y, size. It enters from outside the sheet at 0.6 s, crosses the free space of this photo and is at the focus at 5.4 s.",
+      "values": [[0.6,-60,1160,62],[1.7,360,1010,60],[2.8,600,1120,64],[4,860,1130,62],[5.4,1010,1050,50]]
+    }
+  ],
+  "maps": [
+    {"name":"water","kind":"wash","picture":"drawing","seed":5,"brush":null,"groups":null,"drops":"focus","hold":2.5,"rough":0.85,"rows":null,"radius":null,"loops":null}
+  ],
+  "common": "",
+  "passes": [{"name":"film","from":null,"to":null,"glsl":""}],
+  "sounds": [
+    {"voice":"drop","at":"water","offset":0,"seconds":0.5,"gain":0.34,"pan":0,"panTo":0,"pitch":620,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.8,"shape":"hit","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"noise","at":"water","offset":0.1,"seconds":2.4,"gain":0.12,"pan":0,"panTo":0,"pitch":500,"pitchTo":1500,"notes":[],"attack":0.004,"rough":0.4,"rate":18,"echo":0.5,"shape":"fade","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"pluck","at":"water","offset":0.25,"seconds":2.2,"gain":0.11,"pan":0,"panTo":0,"pitch":0,"pitchTo":0,"notes":[67,74],"attack":0.004,"rough":0,"rate":90,"echo":0.4,"shape":"hit","each":null,"repeat":2,"over":0.45,"scatter":0},
+    {"voice":"noise","at":"water","offset":0.35,"seconds":0.085,"gain":0.12,"pan":-0.5,"panTo":0.5,"pitch":3700,"pitchTo":0,"notes":[],"attack":0.004,"rough":0.7,"rate":260,"echo":0.08,"shape":"swell","each":null,"repeat":12,"over":1.1,"scatter":0},
+    {"voice":"tone","at":"water","offset":0.6,"seconds":5,"gain":0.04,"pan":0,"panTo":0,"pitch":0,"pitchTo":0,"notes":[50],"attack":0.9,"rough":0,"rate":90,"echo":0.7,"shape":"hit","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"wind","at":"wind","offset":-0.1,"seconds":3.8,"gain":0.24,"pan":0,"panTo":0,"pitch":520,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.2,"shape":"steady","each":"sway","repeat":1,"over":0,"scatter":0},
+    {"voice":"water","at":"wind","offset":-0.4,"seconds":4.6,"gain":0.16,"pan":0.2,"panTo":0.2,"pitch":0,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.2,"shape":"steady","each":"river","repeat":1,"over":0,"scatter":0},
+    {"voice":"glass","at":"lights","offset":0,"seconds":1.1,"gain":0.055,"pan":0,"panTo":0,"pitch":0,"pitchTo":0,"notes":[69,72,74,76,79,81,84,86,88,91],"attack":0.012,"rough":0,"rate":90,"echo":0.7,"shape":"hit","each":"lamps","repeat":1,"over":1.9,"scatter":0},
+    {"voice":"glass","at":"arrive","offset":-0.2,"seconds":1.5,"gain":0.045,"pan":-0.8,"panTo":0.8,"pitch":0,"pitchTo":0,"notes":[98,103,100,105,96,101,107,99],"attack":0.001,"rough":0,"rate":90,"echo":0.6,"shape":"hit","each":"swing","repeat":28,"over":2.2,"scatter":1},
+    {"voice":"glass","at":"arrive","offset":0,"seconds":2.4,"gain":0.1,"pan":0,"panTo":0,"pitch":2093,"pitchTo":0,"notes":[],"attack":0.001,"rough":0,"rate":90,"echo":0.7,"shape":"hit","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"tone","at":"real","offset":0,"seconds":3.4,"gain":0.03,"pan":0,"panTo":0,"pitch":0,"pitchTo":0,"notes":[57,64,69],"attack":0.6,"rough":0,"rate":90,"echo":0.7,"shape":"hit","each":null,"repeat":3,"over":0.5,"scatter":0}
+  ],
+  "howToPlace": "Fits any run of photos from one day or one journey. Use as many as you like; the water carries each one into the next.\n\n1. Find the focus: the one place this photo is about, such as a peak, the sun, a face of a building or the nearest lantern. Prefer a place away from the exact centre.\n2. Trace only what would really move here. Most photos have one or two of the parts; leave the others empty. That difference is what makes each photo its own.\n3. Trace leaves and grass generously, but keep out poles, houses, people and roads.\n4. For water, put flowFrom and flowTo along the current, at least 200 pixels apart.\n5. List lamps in the order they should light, far to near. The radius is the glow you see around it.\n6. Let the slip enter from the side with the most free space and end at the focus."
+}

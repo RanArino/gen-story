@@ -1254,6 +1254,7 @@ export async function createMotion(
     from: string | null;
     photoIds: string[];
     line: string;
+    realPhotos: MotionPiece["realPhotos"];
   },
 ): Promise<MotionPiece> {
   return request("POST", motionBase(projectId), input);
@@ -1275,6 +1276,17 @@ export async function reviseMotion(
   return request("POST", `${motionBase(projectId)}/${pieceId}/revise`, {
     request: change,
   });
+}
+/** Manual changes: only rendered again, nothing is asked of the AI. */
+export async function adjustMotion(
+  projectId: string,
+  pieceId: string,
+  change: {
+    settings: import("@gen-story/shared").MotionFilmDto["settings"];
+    scenes: import("@gen-story/shared").MotionAdjustDto[];
+  },
+): Promise<MotionPiece> {
+  return request("POST", `${motionBase(projectId)}/${pieceId}/adjust`, change);
 }
 export async function controlMotion(
   projectId: string,

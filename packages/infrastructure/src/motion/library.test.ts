@@ -10,7 +10,11 @@ import { join } from "node:path";
 import { motionProblems } from "@gen-story/domain";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MotionLibrary, photosNeeded } from "./library.js";
-import { soundEvents, synthesizeMotionSound } from "./sound.js";
+import {
+  filmSoundEvents,
+  soundEvents,
+  synthesizeMotionSound,
+} from "./sound.js";
 
 let root: string;
 beforeEach(() => (root = mkdtempSync(join(tmpdir(), "motions-"))));
@@ -23,6 +27,7 @@ describe("the shipped motions", () => {
     expect(motions.map((m) => [m.slug, photosNeeded(m.motion)])).toEqual([
       ["ink-eyes-open", 2],
       ["watercolor-long-day", 3],
+      ["watercolor-relay", 1],
       ["woodblock-night-lights", 1],
     ]);
     for (const { motion, guide, hasPreview } of motions) {
@@ -34,9 +39,37 @@ describe("the shipped motions", () => {
   });
   it("sound the same every time", async () => {
     const { motion } = (await new MotionLibrary(root).get("ink-eyes-open"))!;
-    const first = synthesizeMotionSound(motion);
-    expect(first.equals(synthesizeMotionSound(motion))).toBe(true);
+    const scene = { motion, seconds: motion.seconds };
+    const first = synthesizeMotionSound([scene]);
+    expect(first.equals(synthesizeMotionSound([scene]))).toBe(true);
   }, 30_000);
+});
+
+describe("the sound of a film", () => {
+  it("follows each scene and leaves out what the photo does not have", async () => {
+    const { motion } = (await new MotionLibrary(root).get("watercolor-relay"))!;
+    const river = (m: typeof motion) =>
+      filmSoundEvents([{ motion: m, seconds: m.seconds }]).filter(
+        (e) => e.sound.each === "river",
+      );
+    expect(river(motion)).toEqual([]);
+    const withRiver = {
+      ...motion,
+      params: motion.params.map((p) =>
+        p.name === "river" ? { ...p, values: [[0, 0, 9, 0, 9, 9]] } : p,
+      ),
+    };
+    expect(river(withRiver)).toHaveLength(1);
+    // The second scene is twice as slow: its sounds stay with its pictures.
+    const one = soundEvents(motion);
+    const two = filmSoundEvents([
+      { motion, seconds: motion.seconds },
+      { motion, seconds: motion.seconds * 2 },
+    ]);
+    expect(two[one.length]!.start).toBeCloseTo(
+      motion.seconds + one[0]!.start * 2,
+    );
+  });
 });
 
 describe("MotionLibrary", () => {
@@ -74,7 +107,7 @@ describe("MotionLibrary", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     mkdirSync(join(root, "broken"));
     writeFileSync(join(root, "broken", "motion.json"), "{");
-    expect(await new MotionLibrary(root).list()).toHaveLength(3);
+    expect(await new MotionLibrary(root).list()).toHaveLength(4);
     expect(warn).toHaveBeenCalledOnce();
     warn.mockRestore();
   });

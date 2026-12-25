@@ -76,7 +76,10 @@ Keep the existing look; extend it rather than introducing a new style.
 - **Motion screen:** `motion/MotionPage.tsx` lists films first and the starter
   below. Previews are native `<video controls>` with explicit size, a poster and
   `preload="none"`; nothing autoplays. The button that starts drawing always
-  names the number of new images. It uses the Film palette.
+  names the number of new images. A finished film shows the settings of the
+  whole film first, then one card per photo with what the AI chose and a marker
+  on the picture (drag, click or arrow keys). Changes are applied together with
+  one button that names the number of scenes to export. It uses the Film palette.
 - **Film controls:** match the Film's forest-green and paper palette
   (`#294f3d`, `#536b5c`, `#dce3df`, focus `#91b69e`) in
   `FilmWorkspace.module.css`. Use a switch (`role="switch"` checkbox) for an

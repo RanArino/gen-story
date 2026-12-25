@@ -15,7 +15,7 @@ import {
 } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { motionProblems, type Motion } from "@gen-story/domain";
+import { isRepeatable, motionProblems, type Motion } from "@gen-story/domain";
 
 const BUILT_IN = fileURLToPath(
   new URL("../../assets/motions/", import.meta.url),
@@ -60,7 +60,7 @@ description: ${JSON.stringify(
 - **Style:** ${m.style}
 - **Motion:** ${m.motion}
 - **Sound:** ${m.sound}
-- **Photos needed:** ${photosNeeded(m)}
+- **Photos needed:** ${isRepeatable(m) ? "any number; the motion is repeated for each" : photosNeeded(m)}
 
 ## How to place it on new photos
 
@@ -68,7 +68,7 @@ ${m.howToPlace.trim()}
 
 ## What never changes
 
-The shaders, the arrival maps and the sound design. Reuse changes parameter values and what the drawings show, nothing else.
+${isRepeatable(m) ? "The shaders, the arrival maps, the times, the colours and the sound design, for every photo of a film" : "The shaders, the arrival maps and the sound design"}. Reuse changes parameter values and what the drawings show, nothing else.
 
 ## Measured on each new drawing
 

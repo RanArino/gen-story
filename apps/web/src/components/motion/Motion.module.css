@@ -15,6 +15,7 @@
 }
 .section h4,
 .photos legend,
+.section .realPhotos legend,
 .line {
   font-size: 14px;
   font-weight: 700;
@@ -417,8 +418,169 @@
   margin: 0 0 18px;
   line-height: 1.6;
 }
+.intent {
+  flex-basis: 100%;
+  margin: 0;
+  line-height: 1.7;
+}
+
+/* The whole film, then what differs on each photo */
+.adjust {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding-top: 20px;
+  border-top: 1px solid #dce3df;
+  accent-color: #294f3d;
+}
+.adjust h4 {
+  margin: 20px 0 4px;
+}
+.adjust fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.adjust legend {
+  padding: 0;
+  font-weight: 700;
+}
+.whole {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 320px));
+  gap: 8px 28px;
+}
+.whole .hint {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.slider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  font-size: 13px;
+}
+.slider span {
+  color: #536b5c;
+  font-variant-numeric: tabular-nums;
+}
+.slider input {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  cursor: pointer;
+}
+.scenes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 24px;
+  margin: 12px 0 20px;
+  padding: 0;
+  list-style: none;
+}
+.scenes legend {
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.focus {
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #18241d;
+  cursor: crosshair;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.focus img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.focus button {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  margin: -16px 0 0 -16px;
+  padding: 0;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 3px, transparent 4px);
+  box-shadow:
+    0 0 0 2px #294f3d,
+    inset 0 0 0 1px #294f3d;
+  cursor: grab;
+}
+.focus button:active {
+  cursor: grabbing;
+}
+.focus button:focus-visible {
+  outline: 3px solid #91b69e;
+  outline-offset: 3px;
+}
+.sceneText {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.sceneText p {
+  margin: 0;
+}
+.sceneText strong {
+  color: #536b5c;
+}
+.sceneText .slider {
+  width: 100%;
+}
+.realPhotos {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.realPhotos legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+.section > .realPhotos {
+  font-size: 14px;
+  margin-bottom: 20px;
+}
+.whole .realPhotos {
+  grid-column: 1 / -1;
+  font-size: 13px;
+}
+.parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.parts label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid #b9c6be;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.parts label:has(:checked) {
+  border-color: #294f3d;
+  background: #e8efe9;
+}
+.parts label:has(:focus-visible) {
+  outline: 3px solid #91b69e;
+}
 @media (max-width: 760px) {
   .pieceBody {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .whole {
     grid-template-columns: minmax(0, 1fr);
   }
   .library {

@@ -169,70 +169,38 @@ async function loudness(path: string): Promise<number> {
   return Number(all.at(-1)?.[1] ?? -70);
 }
 
-export type RenderedMotion = { video: Buffer; poster: Buffer; last: Buffer };
+/** One motion on its pictures, played over `seconds`. A film is one or more in a row. */
+export type MotionShot = {
+  motion: Motion;
+  pictures: Record<string, Uint8Array>;
+  seconds: number;
+};
+export type MotionClip = { video: Buffer; poster: Buffer };
+type RenderOptions = {
+  signal?: AbortSignal;
+  onProgress?: (done: number) => void;
+};
+const framesOf = (seconds: number) => Math.round(seconds * FPS);
 
-/** Full film with sound at -18 LUFS, checked by decoding every frame of the result. */
-export async function renderMotionVideo(
-  motion: Motion,
-  pictures: Record<string, Uint8Array>,
-  options: { signal?: AbortSignal; onProgress?: (done: number) => void } = {},
-): Promise<RenderedMotion> {
+/** The pictures of one shot without sound. Clips of one film can be joined without a new encode. */
+export async function renderMotionClip(
+  { motion, pictures, seconds }: MotionShot,
+  options: RenderOptions = {},
+): Promise<MotionClip> {
   const folder = await mkdtemp(join(tmpdir(), "gen-story-motion-"));
-  const file = (name: string) => join(folder, name);
-  const total = Math.round(motion.seconds * FPS);
+  const path = join(folder, "clip.mp4");
+  const total = framesOf(seconds);
   try {
-    await writeFile(file("raw.wav"), synthesizeMotionSound(motion));
-    const heard = await loudness(file("raw.wav"));
-    if (heard <= -60)
-      throw new MotionRenderError("The film has no audible sound.");
-    await ffmpeg([
-      "-i",
-      file("raw.wav"),
-      "-af",
-      `volume=${(-18 - heard).toFixed(2)}dB,alimiter=limit=0.79:attack=2:release=80:level=false`,
-      "-c:a",
-      "pcm_s24le",
-      file("sound.wav"),
-    ]);
     const encoder = spawn(
       "ffmpeg",
       [
-        "-y",
-        "-v",
-        "error",
-        "-f",
-        "image2pipe",
-        "-c:v",
-        "mjpeg",
-        "-framerate",
-        `${FPS}`,
-        "-i",
-        "-",
-        "-i",
-        file("sound.wav"),
+        ...["-y", "-v", "error", "-f", "image2pipe", "-c:v", "mjpeg"],
+        ...["-framerate", `${FPS}`, "-i", "-"],
         "-vf",
         "scale=in_color_matrix=bt601:in_range=pc:out_color_matrix=bt709:out_range=tv,format=yuv420p",
-        "-c:v",
-        "libx264",
-        "-preset",
-        "medium",
-        "-crf",
-        "18",
-        "-color_primaries",
-        "bt709",
-        "-color_trc",
-        "bt709",
-        "-colorspace",
-        "bt709",
-        "-c:a",
-        "aac",
-        "-b:a",
-        "192k",
-        "-movflags",
-        "+faststart",
-        "-t",
-        `${motion.seconds}`,
-        file("film.mp4"),
+        ...["-c:v", "libx264", "-preset", "medium", "-crf", "18"],
+        ...["-color_primaries", "bt709", "-color_trc", "bt709"],
+        ...["-colorspace", "bt709", "-video_track_timescale", "30000", path],
       ],
       { stdio: ["pipe", "ignore", "pipe"] },
     );
@@ -241,16 +209,14 @@ export async function renderMotionVideo(
     encoder.stdin.on("error", () => {});
     const closed = once(encoder, "close") as Promise<[number]>;
     let poster: Buffer = Buffer.alloc(0);
-    let last: Buffer = Buffer.alloc(0);
     try {
       await withMotionStage(
         motion,
         pictures,
         async (stage) => {
           for (let i = 0; i < total; i++) {
-            const frame = await stage.frame(i / FPS);
+            const frame = await stage.frame((i / total) * motion.seconds);
             if (i === Math.round(total * 0.62)) poster = frame;
-            last = frame;
             if (!encoder.stdin.write(frame))
               await Promise.race([once(encoder.stdin, "drain"), closed]);
             if (i % FPS === 0) options.onProgress?.(i / total);
@@ -269,19 +235,51 @@ export async function renderMotionVideo(
       throw new Error(
         `The film could not be encoded: ${complaint.slice(0, 500)}`,
       );
+    return { video: await readFile(path), poster };
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+}
+
+/** Joins the clips and lays one sound track at -18 LUFS over them; decodes the result to check it. */
+export async function joinMotionClips(
+  clips: Uint8Array[],
+  shots: Pick<MotionShot, "motion" | "seconds">[],
+): Promise<Buffer> {
+  const folder = await mkdtemp(join(tmpdir(), "gen-story-motion-"));
+  const file = (name: string) => join(folder, name);
+  const total = shots.reduce((sum, s) => sum + framesOf(s.seconds), 0);
+  try {
+    // The sound follows the frames, so rounding cannot add up over many scenes.
+    await writeFile(
+      file("raw.wav"),
+      synthesizeMotionSound(
+        shots.map(({ motion, seconds }) => ({
+          motion,
+          seconds: framesOf(seconds) / FPS,
+        })),
+      ),
+    );
+    const heard = await loudness(file("raw.wav"));
+    if (heard <= -60)
+      throw new MotionRenderError("The film has no audible sound.");
+    for (const [i, clip] of clips.entries())
+      await writeFile(file(`${i}.mp4`), clip);
+    await writeFile(
+      file("clips.txt"),
+      clips.map((_, i) => `file '${i}.mp4'\n`).join(""),
+    );
+    await ffmpeg([
+      ...["-f", "concat", "-i", file("clips.txt"), "-i", file("raw.wav")],
+      ...["-map", "0:v", "-map", "1:a", "-c:v", "copy"],
+      "-af",
+      `volume=${(-18 - heard).toFixed(2)}dB,alimiter=limit=0.79:attack=2:release=80:level=false`,
+      ...["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"],
+      ...["-t", `${total / FPS}`, file("film.mp4")],
+    ]);
     const probe = await run("ffmpeg", [
-      "-v",
-      "error",
-      "-xerror",
-      "-i",
-      file("film.mp4"),
-      "-map",
-      "0:v",
-      "-f",
-      "null",
-      "-progress",
-      "pipe:1",
-      "-",
+      ...["-v", "error", "-xerror", "-i", file("film.mp4"), "-map", "0:v"],
+      ...["-f", "null", "-progress", "pipe:1", "-"],
     ]);
     const frames = Number(
       [...probe.stdout.toString().matchAll(/^frame=\s*(\d+)/gm)].at(-1)?.[1],
@@ -290,7 +288,7 @@ export async function renderMotionVideo(
       throw new Error(
         `The finished film is incomplete (${frames} of ${total} frames).`,
       );
-    return { video: await readFile(file("film.mp4")), poster, last };
+    return await readFile(file("film.mp4"));
   } finally {
     await rm(folder, { recursive: true, force: true });
   }

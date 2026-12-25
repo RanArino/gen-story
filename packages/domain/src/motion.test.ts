@@ -4,6 +4,10 @@ import {
   isMotionPieceBusy,
   motionCore,
   motionProblems,
+  NO_ADJUST,
+  REPEATABLE_PICTURES,
+  sceneMotion,
+  scenePlacementProblems,
   type Motion,
   type MotionSound,
 } from "./motion";
@@ -79,7 +83,7 @@ const motion = (): Motion => ({
   passes: [
     { name: "screen", from: null, to: null, glsl: "void main(){o=vec4(1.);}" },
   ],
-  sounds: [sound],
+  sounds: [{ ...sound }],
   howToPlace: "Find the eye.",
 });
 
@@ -88,7 +92,7 @@ describe("motionProblems", () => {
     expect(motionProblems(motion(), 1)).toEqual([]);
   });
   it.each<[string, (m: Motion) => void, RegExp]>([
-    ["a film without a photo", (m) => m.pictures.pop(), /real photos/],
+    ["a film without a photo", (m) => m.pictures.pop(), /source photo/],
     [
       "an unknown photo",
       (m) => (m.pictures[0]!.photo = 1),
@@ -173,4 +177,83 @@ it("a piece waiting for the creator is not busy", () => {
       isMotionPieceBusy,
     ),
   ).toEqual([false, false, false, true]);
+});
+
+describe("a motion repeated for every photo", () => {
+  const repeated = (): Motion => {
+    const m = motion();
+    return {
+      ...m,
+      seconds: 8,
+      pictures: REPEATABLE_PICTURES.map((p) => ({
+        ...p,
+        photo: 0,
+        prompt: p.source === "drawing" ? "ink" : null,
+      })),
+      params: [
+        m.params[0]!,
+        {
+          ...{ name: "strength", kind: "number", picture: null },
+          ...{ meaning: "", values: [[1]] },
+        },
+        { ...m.params[1]!, name: "focus", picture: "drawing" },
+        { ...m.params[2]!, picture: "drawing" },
+        {
+          ...{ name: "leaves", kind: "areas", picture: "drawing", part: "葉" },
+          ...{ meaning: "", values: [[0, 0, 9, 0, 9, 9]] },
+        },
+      ],
+      maps: m.maps.map((map) => ({ ...map, picture: "drawing" })),
+    };
+  };
+  const params = [
+    { name: "focus", values: [[5, 6]] },
+    { name: "drops", values: [[5, 6]] },
+    { name: "leaves", values: [] },
+  ];
+
+  it("needs the parts a person can adjust", () => {
+    expect(motionProblems(repeated())).toEqual([]);
+    const without = (name: string) => {
+      const m = repeated();
+      m.params = m.params.filter((p) => p.name !== name);
+      return motionProblems(m).join();
+    };
+    expect(without("focus")).toMatch(/"focus"/);
+    expect(without("strength")).toMatch(/"strength"/);
+    const m = repeated();
+    m.params[3]!.part = "しずく";
+    expect(motionProblems(m).join()).toMatch(/no map may start from it/);
+  });
+
+  it("lets a photo bring only its own measurements, and all of them", () => {
+    expect(scenePlacementProblems(repeated(), params)).toEqual([]);
+    expect(
+      scenePlacementProblems(repeated(), [
+        ...params.slice(0, 2),
+        { name: "start", values: [[3]] },
+      ]).join(),
+    ).toMatch(/"start" is the same.*"leaves" is missing/);
+  });
+
+  it("applies the film's settings and the scene's own changes together", () => {
+    const { motion: m, seconds } = sceneMotion(
+      repeated(),
+      { params, adjust: { ...NO_ADJUST, strength: 0.5, length: 1.5 } },
+      { strength: 1.2, length: 0.5 },
+    );
+    expect(motionCore(m)).toEqual(motionCore(repeated()));
+    expect(m.params[1]!.values[0]![0]).toBeCloseTo(0.6);
+    expect(seconds).toBeCloseTo(6);
+    const moved = sceneMotion(
+      repeated(),
+      {
+        params: [...params.slice(0, 2), { name: "leaves", values: [[1]] }],
+        adjust: { ...NO_ADJUST, focus: [7, 8], off: ["leaves"] },
+      },
+      { strength: 1, length: 1 },
+    );
+    expect(moved.motion.params[2]!.values).toEqual([[7, 8]]);
+    expect(moved.motion.params[4]!.values).toEqual([]);
+  });
 });
