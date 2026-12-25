@@ -1276,6 +1276,17 @@ export async function reviseMotion(
     request: change,
   });
 }
+/** Manual changes: only rendered again, nothing is asked of the AI. */
+export async function adjustMotion(
+  projectId: string,
+  pieceId: string,
+  change: {
+    settings: { strength: number; length: number };
+    scenes: import("@gen-story/shared").MotionAdjustDto[];
+  },
+): Promise<MotionPiece> {
+  return request("POST", `${motionBase(projectId)}/${pieceId}/adjust`, change);
+}
 export async function controlMotion(
   projectId: string,
   pieceId: string,

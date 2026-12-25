@@ -8,6 +8,7 @@ import type {
   SavedMotionDto,
 } from "@gen-story/shared";
 import {
+  adjustMotion,
   apiUrl,
   approveMotion,
   controlMotion,
@@ -16,6 +17,7 @@ import {
   reviseMotion,
 } from "../../lib/api-client";
 import { storageKeyToUrl } from "../../lib/image-url";
+import { MotionFilm } from "./MotionFilm";
 import styles from "./Motion.module.css";
 
 const STEPS = ["planning", "drawing", "composing", "rendering"] as const;
@@ -154,6 +156,13 @@ export function MotionPiece({
               {plan.drawings.map((d, i) => (
                 <fieldset key={d.name} className={styles.drawing}>
                   <legend>{t("drawing", { number: i + 1 })}</legend>
+                  {d.anchor && (
+                    <p className={styles.intent}>
+                      <strong>{t("film.anchor")}</strong> {d.anchor}
+                      <br />
+                      <strong>{t("film.variation")}</strong> {d.variation}
+                    </p>
+                  )}
                   <img
                     src={photoUrl(d.photoId)}
                     alt={t("fromPhoto")}
@@ -329,6 +338,16 @@ export function MotionPiece({
             </p>
           )}
         </div>
+        {piece.film && !progress && (
+          <MotionFilm
+            key={`film ${piece.videoUrl}`}
+            film={piece.film}
+            disabled={off}
+            onApply={(change) =>
+              void run(() => adjustMotion(projectId, piece.id, change))
+            }
+          />
+        )}
       </div>
 
       <dialog

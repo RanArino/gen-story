@@ -14,7 +14,7 @@ export type MotionDraft = {
   photoIds: string[];
   line: string;
 };
-const MAX_PHOTOS = 3;
+const MAX_PHOTOS = 12;
 
 export function MotionStarter({
   motions,
@@ -108,7 +108,10 @@ export function MotionStarter({
                 <strong>{m.title}</strong>
                 <span>{m.feeling}</span>
                 <small>
-                  {m.style} · {t("photoCount", { count: m.photosNeeded })}
+                  {m.style} ·{" "}
+                  {m.photosNeeded === null
+                    ? t("anyPhotos")
+                    : t("photoCount", { count: m.photosNeeded })}
                 </small>
                 {m.parent && (
                   <small>
