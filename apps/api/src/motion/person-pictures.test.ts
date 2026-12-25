@@ -128,7 +128,7 @@ describe("a place for the person", () => {
     expect(problems({ figure: null })).toMatch(/figure" is missing/);
     expect(problems(figure({ feet: [300, 450] }))).toMatch(/below the horizon/);
     expect(problems(figure({ head: 895 }))).toMatch(/horizon and the height/);
-    expect(problems(figure({ feet: [300, 600], head: 510 }))).toMatch(
+    expect(problems(figure({ feet: [300, 600], head: 535 }))).toMatch(
       /too small/,
     );
     expect(problems(figure({ feet: [740, 900] }))).toMatch(/outside/);
