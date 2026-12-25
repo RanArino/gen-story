@@ -37,14 +37,17 @@ export type SoundEvent = {
   pitch: number;
 };
 
-/** Expands cues, repeats and per-point sounds into single events. */
+/** Expands cues, repeats and per-point sounds into single events on the motion's own clock. */
 export function soundEvents(motion: Motion): SoundEvent[] {
   const { width } = motionSize(motion.format);
   const param = new Map(motion.params.map((p) => [p.name, p]));
   const random = seeded(41);
   return motion.sounds.flatMap((sound) => {
     const at = (param.get(sound.at)?.values[0]?.[0] ?? 0) + sound.offset;
-    const source = sound.each === null ? null : param.get(sound.each);
+    const named = sound.each === null ? null : param.get(sound.each);
+    // The sound of something this photo does not have, such as a river.
+    if (named?.kind === "areas" && !named.values.length) return [];
+    const source = named?.kind === "areas" ? null : named;
     const count = source ? source.values.length : sound.repeat;
     return Array.from({ length: count }, (_, i): SoundEvent => {
       const x = count > 1 ? i / (count - 1) : 0;
@@ -96,9 +99,25 @@ function seeded(seed: number) {
   };
 }
 
-/** 24-bit stereo WAV, before loudness is matched. */
-export function synthesizeMotionSound(motion: Motion): Buffer {
-  const N = Math.round(SR * motion.seconds);
+/** A motion and how long it takes, which may be longer or shorter than it was written. */
+export type SoundScene = { motion: Motion; seconds: number };
+
+/** Every sound of the film. A sound may ring on into the next scene. */
+export function filmSoundEvents(scenes: readonly SoundScene[]): SoundEvent[] {
+  let from = 0;
+  return scenes.flatMap(({ motion, seconds }) => {
+    const start = from;
+    from += seconds;
+    return soundEvents(motion).map((e) => ({
+      ...e,
+      start: start + (e.start * seconds) / motion.seconds,
+    }));
+  });
+}
+
+/** 24-bit stereo WAV of the whole film, before loudness is matched. */
+export function synthesizeMotionSound(scenes: readonly SoundScene[]): Buffer {
+  const N = Math.round(SR * scenes.reduce((sum, s) => sum + s.seconds, 0));
   const random = seeded(77);
   const dry = [new Float32Array(N), new Float32Array(N)];
   const send = [new Float32Array(N), new Float32Array(N)];
@@ -198,8 +217,8 @@ export function synthesizeMotionSound(motion: Motion): Buffer {
     }
   };
 
-  for (const { sound: s, start: t, seconds: d, pan, pitch } of soundEvents(
-    motion,
+  for (const { sound: s, start: t, seconds: d, pan, pitch } of filmSoundEvents(
+    scenes,
   )) {
     const g = s.gain;
     const place = { pan, echo: s.echo };
