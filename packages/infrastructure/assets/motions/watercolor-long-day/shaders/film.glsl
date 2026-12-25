@@ -7,6 +7,6 @@ void main(){
   float L=0.0, H=0.0, rag=(fbm(px*0.085)-0.5)*0.5; for(int i=0;i<n_lamps;i++){ vec4 l=pts_lamps[i]; float on=easeOut(seg(cue_lightUp+2.0*pow(l.w,0.9),cue_lightUp+2.0*pow(l.w,0.9)+0.34)); if(on<=0.0) continue; float r=length(px-l.xy)/l.z+rag; L+=on*exp(-r*r*0.55)*1.5; H+=sin(3.1416*on)*exp(-r*r*0.30); }
   L=max(sat1(L),ease(seg(cue_arrive+0.05,cue_arrive+0.85))); A=mix(off,A*(1.0+0.05*(vn(vec2(t*3.0,floor(px.x/70.0)))-0.5)*L),L)+vec3(0.23,0.13,0.044)*H;
   vec3 c=flood(before(pass_duskSheet,runoff(px,x)),A,picSoft(pic_evening,u,5.0)*cold,picSoft(pic_evening,u,2.8)*cold,px,x); if(t>=cue_night+0.4) slip(c,px,vec3(0.90,0.84,0.86));
-  float R0=seg(cue_real,cue_realEnd); if(R0>0.0){ float d=9.0; for(int i=0;i<n_lamps;i++) d=min(d,length(px-pts_lamps[i].xy)/900.0); float k=R0*1.75-d-(fbm(px*0.012)-0.5)*0.26-0.05; c*=1.0-0.20*bump(k,0.0,0.03)*(1.0-ss(0.8,1.0,R0)); c=mix(c,pic(pic_real,px),ss(0.0,0.20,k)); }
+  float R0=seg(cue_real,cue_realEnd); if(R0>0.0){ float d=9.0; for(int i=0;i<n_lamps;i++) d=min(d,length(px-pts_lamps[i].xy)/900.0); float k=R0*1.75-d-(fbm(px*0.012)-0.5)*0.26-0.05; float other=ss(0.0,0.02,length(picSoft(pic_real,px,6.0)-picSoft(pic_evening,px,6.0))); c*=1.0-0.20*other*bump(k,0.0,0.03)*(1.0-ss(0.8,1.0,R0)); c=mix(c,pic(pic_real,px),ss(0.0,0.20,k)); }
   o=vec4(clamp(c,0.0,1.0),1.0);
 }

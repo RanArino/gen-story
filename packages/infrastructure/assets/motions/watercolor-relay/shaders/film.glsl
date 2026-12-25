@@ -16,7 +16,8 @@ void main(){
   A=mix(A,A*vec3(0.34,0.38,0.62),sat1(dark*1.25)); A+=vec3(0.23,0.13,0.044)*H*S;
   float e=max(0.0,lum(picSoft(pic_drawing,px,2.6))-lum(picSoft(pic_drawing,px,0.0))); vec3 sheet=mix(col_paper*(0.975+0.05*grain(px*0.8)),vec3(0.33,0.33,0.37),ss(0.025,0.12,e)*(0.45+0.55*vn(px*0.7))*0.85);
   vec3 c=flood(pic(pic_earlier,px),sheet,A,picSoft(pic_drawing,u,5.0),picSoft(pic_drawing,u,2.8),px,x); slip(c,px);
-  // The photo comes up from the focus through the still wet paper.
-  float R=seg(cue_real,cue_realEnd); float k=R*1.95-near/1400.0-(fbm(px*0.012)-0.5)*0.26-0.13; vec3 real=pic(pic_photo,px); c*=1.0-0.20*bump(k,0.0,0.03)*(1.0-ss(0.8,1.0,R))*step(0.001,R); c=mix(c,real,ss(0.0,0.20,k)*step(0.001,R));
+  // The photo comes up from the focus through the still wet paper. When the film stays drawn
+  // it is the same picture, so nothing arrives and the water leaves no rim.
+  float R=seg(cue_real,cue_realEnd); float k=R*1.95-near/1400.0-(fbm(px*0.012)-0.5)*0.26-0.13; vec3 real=pic(pic_photo,px); float other=ss(0.0,0.02,length(picSoft(pic_photo,px,6.0)-picSoft(pic_drawing,px,6.0))); c*=1.0-0.20*other*bump(k,0.0,0.03)*(1.0-ss(0.8,1.0,R))*step(0.001,R); c=mix(c,real,ss(0.0,0.20,k)*step(0.001,R));
   o=vec4(clamp(c,0.0,1.0),1.0);
 }

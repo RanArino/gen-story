@@ -6,6 +6,7 @@ The film plays this motion once per photo and joins the turns without a cut. The
 
 - `pic_earlier` is the whole previous photo, or blank warm paper for the first. **At t = 0 the screen is exactly `pic(pic_earlier, px)`**, and it must still be true if nothing has started yet. The technique then carries it away: it is covered, washed out, unpicked, peeled off. It must work on any picture and on blank paper.
 - `pic_drawing` arrives, lives, and turns into `pic_photo`, which has the same composition.
+- `pic_photo` is what the turn comes to rest on. The creator chooses per film what that is: the real photo, or the same drawing again when the film stays drawn. The motion must be complete in both cases, so the main event happens in the drawing, never in the change to the photo, and the change itself is a gentle settling. Any rim, flash or shadow it leaves is multiplied by how much the two pictures differ, `ss(0.0,0.02,length(picSoft(pic_photo,px,6.0)-picSoft(pic_drawing,px,6.0)))`, so that nothing is left when they are the same.
 - **From 1.0 s before the end the screen is exactly `pic(pic_photo, px)`**, because the next turn starts from it.
 - 7 to 10 seconds. The picture has arrived by about 40%, the main event is at about 65%.
 

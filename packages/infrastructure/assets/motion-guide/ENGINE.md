@@ -8,7 +8,7 @@ Coordinates are pixels of the film, origin top left, y downward: 1080 x 1440 (po
 
 ## pictures
 
-`drawing` needs a `prompt`. `photo` is the real photo (prompt null). In shaders a picture is `sampler2D pic_<name>`.
+`drawing` needs a `prompt`. `photo` is what the film ends on (prompt null): the real photo, or its drawing when the creator wants the film to stay drawn. In shaders a picture is `sampler2D pic_<name>`.
 
 ## params (names in camelCase, each name once across all kinds)
 
