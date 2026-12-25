@@ -18,9 +18,13 @@ import {
 } from "../../lib/api-client";
 import { storageKeyToUrl } from "../../lib/image-url";
 import { MotionFilm } from "./MotionFilm";
+import { PersonStory } from "./PersonStory";
 import styles from "./Motion.module.css";
 
-const STEPS = ["planning", "drawing", "composing", "rendering"] as const;
+const STEPS = {
+  place: ["planning", "drawing", "composing", "rendering"],
+  person: ["planning", "casting", "drawing", "composing", "rendering"],
+} as const;
 
 export function MotionPiece({
   projectId,
@@ -66,18 +70,27 @@ export function MotionPiece({
       <summary>
         <strong>{title}</strong>
         <span className={styles.badge} data-state={piece.state}>
-          {t(`state.${piece.state}`)}
+          {piece.person &&
+          (piece.state === "planning" || piece.state === "planned")
+            ? t(`person.state.${piece.state}`)
+            : t(`state.${piece.state}`)}
         </span>
         <small>
-          {piece.start === "new"
-            ? t("startNew")
-            : t(`madeBy.${piece.start}`, {
-                title: source?.title ?? piece.from ?? "",
-              })}
+          {piece.person
+            ? t("mode.person")
+            : piece.start === "new"
+              ? t("startNew")
+              : t(`madeBy.${piece.start}`, {
+                  title: source?.title ?? piece.from ?? "",
+                })}
         </small>
       </summary>
 
-      <div className={styles.pieceBody}>
+      <div
+        className={styles.pieceBody}
+        // The pages of the story show the photos already.
+        data-single={Boolean(piece.person?.story && !piece.videoUrl)}
+      >
         {piece.videoUrl ? (
           <video
             key={piece.videoUrl}
@@ -91,7 +104,7 @@ export function MotionPiece({
             src={apiUrl(piece.videoUrl)}
             aria-label={title}
           />
-        ) : (
+        ) : piece.person?.story ? null : (
           <div className={styles.sourcePhotos}>
             {piece.photoIds.map((id) => (
               <img
@@ -112,12 +125,12 @@ export function MotionPiece({
             <div className={styles.progress} role="status">
               {piece.request && <blockquote>{piece.request}</blockquote>}
               <ol>
-                {STEPS.map((step) => (
+                {STEPS[piece.mode].map((step) => (
                   <li
                     key={step}
                     aria-current={piece.state === step ? "step" : undefined}
                   >
-                    {t(`step.${step}`)}
+                    {t(piece.person ? `person.step.${step}` : `step.${step}`)}
                   </li>
                 ))}
               </ol>
@@ -140,7 +153,18 @@ export function MotionPiece({
             </div>
           )}
 
-          {plan && (
+          {piece.person && (
+            <PersonStory
+              piece={piece}
+              photoUrl={photoUrl}
+              disabled={off}
+              onSay={(text) =>
+                run(() => reviseMotion(projectId, piece.id, text))
+              }
+            />
+          )}
+
+          {plan && !piece.person && (
             <dl className={styles.plan}>
               {(["feeling", "style", "motion", "sound"] as const).map((key) => (
                 <div key={key}>
@@ -151,7 +175,7 @@ export function MotionPiece({
             </dl>
           )}
 
-          {piece.state === "planned" && plan && (
+          {piece.state === "planned" && plan && !piece.person && (
             <>
               {plan.drawings.map((d, i) => (
                 <fieldset key={d.name} className={styles.drawing}>
@@ -218,6 +242,7 @@ export function MotionPiece({
                   onClick={() =>
                     void run(async () => {
                       await createMotion(projectId, {
+                        mode: "place",
                         start: piece.start,
                         from: piece.from,
                         photoIds: piece.photoIds,
@@ -238,9 +263,11 @@ export function MotionPiece({
           {piece.error && !progress && (
             <div className={styles.failure} role="alert">
               <p>
-                {t(piece.state === "ready" ? "changeFailed" : "failed", {
-                  step: piece.failedAt ? t(`state.${piece.failedAt}`) : "",
-                })}
+                {piece.state === "failed"
+                  ? t("failed", {
+                      step: piece.failedAt ? t(`state.${piece.failedAt}`) : "",
+                    })
+                  : t(piece.person ? "person.changeFailed" : "changeFailed")}
               </p>
               <details>
                 <summary>{t("reason")}</summary>

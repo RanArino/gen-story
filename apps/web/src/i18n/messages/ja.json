@@ -1275,11 +1275,20 @@
   },
   "motion": {
     "title": "動き",
-    "subtitle": "動画全体の画風・動き・音をAIが1つ決め、写真ごとに基準の位置と動くものを選びます。仕上げに自分で少し直せます。",
+    "subtitle": "写真を絵にして動かします。風景だけの動画も、架空の人物が出てくる話も作れます。",
     "loading": "読み込み中…",
     "needsRuntime": "動きを作るには、設定のAI実行方法でClaudeかCodexを選んでください。",
     "works": "作品",
     "make": "作る",
+    "chooseMode": "何を作りますか",
+    "mode": {
+      "place": "風景だけ",
+      "person": "人物も入れる"
+    },
+    "modeHint": {
+      "place": "写真を絵にして、絵そのものを動かします。",
+      "person": "架空の人物が写真の場所を歩き、話をする「動く漫画」です。先に話の内容を言葉で決めます。"
+    },
     "chooseStart": "1. 何から始めますか",
     "startNew": "新しい動き",
     "startNewHint": "写真を見て、動画全体を通す新しい画風と動きをAIが考えます。",
@@ -1307,6 +1316,8 @@
     "state": {
       "planning": "案を作成中",
       "planned": "案の確認待ち",
+      "casting": "人物を作成中",
+      "cast": "人物の確認待ち",
       "drawing": "絵を作成中",
       "composing": "動きを作成中",
       "rendering": "動画を書き出し中",
@@ -1325,6 +1336,8 @@
     },
     "working": {
       "read": "写真を見ています",
+      "story": "話を考えています(数分)",
+      "read-story": "初めて見る人のつもりで読んでいます",
       "draw": "絵を描いています(1枚に数分)",
       "write": "動きと音を組み立てています(十数分かかることがあります)",
       "check": "実際のコマを見て直しています",
@@ -1387,6 +1400,57 @@
       "apply": "{count, plural, =0 {調整を反映する} other {調整を反映する(#場面を書き出し)}}",
       "applyHint": "AIも新しい画像も使いません。",
       "moved": "自分で決めた位置"
+    },
+    "person": {
+      "state": {
+        "planning": "話を作成中",
+        "planned": "話の確認待ち"
+      },
+      "choosePhotos": "1. 写真を選ぶ(1〜{max}枚)",
+      "photosHint": "写真は話の舞台になります。3〜5場面の話で、選んだ写真は全部使います。順番はAIが話に合わせて決めます。",
+      "chooseExpression": "2. 顔の見せ方",
+      "expression": {
+        "show": "表情を見せる",
+        "hide": "表情を隠す"
+      },
+      "expressionHint": {
+        "show": "顔が近くに映る場面で、目も口も描きます。",
+        "hide": "目は見せず、口元や後ろ姿で伝えます。隠し方は絵に合わせてAIが選び、はじめからそう描きます。"
+      },
+      "line": "3. 伝えたいこと(任意)",
+      "linePlaceholder": "例: いつも先を歩いていた人に、最後に会えた話",
+      "askStory": "話を考えてもらう",
+      "step": {
+        "planning": "話",
+        "casting": "人物",
+        "drawing": "絵",
+        "composing": "場面",
+        "rendering": "書き出し"
+      },
+      "message": "この動画が伝えること",
+      "page": "場面{number}",
+      "placeOfPage": "場面{number}の場所",
+      "action": {
+        "absent": "人物はいない",
+        "stand": "後ろ姿で立っている",
+        "walkAway": "奥へ歩いていく",
+        "walkAwayAndStop": "奥へ歩いて、立ち止まる",
+        "lookUp": "立ち止まり、見上げる",
+        "lookAside": "立ち止まり、横を向く"
+      },
+      "says": "近くに映り、「{text}」と話す",
+      "heardAs": "初めて見る人の受け取り方",
+      "who": "人物",
+      "look": "画風",
+      "talk": "話の相談",
+      "by": {
+        "creator": "あなた",
+        "ai": "AI"
+      },
+      "answer": "違うところ、足したいこと",
+      "answerPlaceholder": "例: 最後は会えないままにして",
+      "sendAnswer": "伝えて直してもらう",
+      "changeFailed": "直せませんでした。前の内容はそのままです。"
     }
   }
 }

@@ -1249,13 +1249,18 @@ export async function getMotionStudio(
 }
 export async function createMotion(
   projectId: string,
-  input: {
-    start: MotionPiece["start"];
-    from: string | null;
-    photoIds: string[];
-    line: string;
-    realPhotos: MotionPiece["realPhotos"];
-  },
+  input: { photoIds: string[]; line: string } & (
+    | {
+        mode: "place";
+        start: MotionPiece["start"];
+        from: string | null;
+        realPhotos: MotionPiece["realPhotos"];
+      }
+    | {
+        mode: "person";
+        expression: NonNullable<MotionPiece["person"]>["expression"];
+      }
+  ),
 ): Promise<MotionPiece> {
   return request("POST", motionBase(projectId), input);
 }

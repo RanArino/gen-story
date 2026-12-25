@@ -52,6 +52,8 @@ const saved = {
 const piece = (change: Partial<MotionPieceDto>): MotionPieceDto => ({
   id: "p1",
   createdAt: "2026-12-25T00:00:00.000Z",
+  mode: "place",
+  person: null,
   start: "new",
   from: null,
   photoIds: ["a"],
@@ -140,6 +142,7 @@ it("reuses a saved motion with exactly the photos it needs, in the chosen order"
   fireEvent.click(button("See a plan"));
   await waitFor(() =>
     expect(api.createMotion).toHaveBeenCalledWith("project", {
+      mode: "place",
       start: "reuse",
       from: "ink",
       photoIds: ["c", "a"],
@@ -280,5 +283,70 @@ it("lets a repeatable motion take as many photos as wanted", async () => {
       photoIds: ["a", "b", "c"],
       realPhotos: "last",
     }),
+  );
+});
+
+const story = {
+  message: "She learns to ask for help",
+  change: "At the end she turns back",
+  look: "Ink and wash",
+  who: "A woman in a grey coat",
+  pages: [
+    {
+      photoId: "a",
+      action: "walkAway" as const,
+      words: ["ひとりで", "来た"],
+      says: null,
+      adds: "She is alone",
+    },
+  ],
+};
+const told = (change: Partial<MotionPieceDto> = {}) =>
+  piece({
+    mode: "person",
+    state: "planned",
+    person: {
+      expression: "hide",
+      story,
+      heardAs: "Someone walks alone",
+      talk: [{ by: "ai", text: "Who is waiting?" }],
+    },
+    ...change,
+  });
+
+it("asks for a story with a person and lets the creator choose the face", async () => {
+  await show();
+  for (const name of ["photo a", "photo b"])
+    fireEvent.click(screen.getByRole("checkbox", { name }));
+  fireEvent.click(screen.getByRole("radio", { name: /With a person/ }));
+  expect(screen.queryByRole("button", { name: "Use this motion" })).toBeNull();
+  fireEvent.click(screen.getByRole("radio", { name: "Hide the expression" }));
+  fireEvent.click(button("Ask for a story"));
+  await waitFor(() =>
+    expect(api.createMotion).toHaveBeenCalledWith("project", {
+      mode: "person",
+      photoIds: ["a", "b"],
+      line: "",
+      expression: "hide",
+    }),
+  );
+});
+
+it("shows the story in words and sends the creator's answer", async () => {
+  await show({ pieces: [told()] });
+  for (const text of [story.message, "Someone walks alone", "Who is waiting?"])
+    expect(screen.getByText(text)).toBeTruthy();
+  const send = button("Send and change the story");
+  expect(send.disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText("What is wrong or missing"), {
+    target: { value: "Nobody waits" },
+  });
+  fireEvent.click(send);
+  await waitFor(() =>
+    expect(api.reviseMotion).toHaveBeenCalledWith(
+      "project",
+      "p1",
+      "Nobody waits",
+    ),
   );
 });
