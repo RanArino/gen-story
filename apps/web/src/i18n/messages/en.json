@@ -1287,7 +1287,7 @@
     },
     "modeHint": {
       "place": "Your photos become drawings, and the drawings themselves move.",
-      "person": "A moving comic: an invented person walks through your places and tells a story. The story is agreed in words first."
+      "person": "A moving comic: an invented person stands in your places and tells a story. Walking feet and a speaking mouth are seen near. The story is agreed in words first."
     },
     "chooseStart": "1. Where to start",
     "startNew": "A new motion",
@@ -1418,8 +1418,8 @@
         "hide": "Hide the expression"
       },
       "expressionHint": {
-        "show": "When the person is near, eyes and mouth are drawn.",
-        "hide": "The eyes are never seen; the mouth or the posture tells. The AI chooses a way that suits the drawing, and it is drawn that way from the start."
+        "show": "When the person is near, eyes and mouth are drawn. The mouth moves when they speak.",
+        "hide": "The eyes are never seen; the mouth or the posture tells. When they speak, only the mouth is seen, large. The AI chooses a way that suits the drawing, and it is drawn that way from the start."
       },
       "line": "4. What it should tell (optional)",
       "linePlaceholder": "For example: at last they meet the one who always walked ahead",
@@ -1437,10 +1437,10 @@
       "action": {
         "absent": "Nobody is there",
         "stand": "Stands, seen from behind",
-        "walkAway": "Walks away from us",
-        "walkAwayAndStop": "Walks away from us and stops",
-        "lookUp": "Stops and looks up",
-        "lookAside": "Stops and looks aside"
+        "walkAway": "Goes on, farther and farther; we see the feet walk",
+        "walkAwayAndStop": "Goes a few steps on and stays; we see the feet walk",
+        "lookUp": "Stands and looks up",
+        "lookAside": "Stands and looks aside"
       },
       "says": "Seen near, says “{text}”",
       "heardAs": "What a first-time viewer takes from it",
@@ -1471,7 +1471,7 @@
       "moves": "How they move",
       "move": {
         "stand": "Stands",
-        "walk": "Walks",
+        "walk": "Walks (feet)",
         "lookUp": "Looks up",
         "lookAside": "Looks aside"
       },

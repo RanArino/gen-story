@@ -7,7 +7,7 @@ import styles from "./PersonCast.module.css";
 
 type Cast = NonNullable<PersonFilmDto["cast"]>;
 type Poses = NonNullable<Cast["poses"]>;
-/** Walking shows its two drawings in turn; every other movement is one drawing. */
+/** Walking shows the feet of its two drawings in turn; every other movement is one drawing. */
 const MOVES = {
   stand: ["stand"],
   walk: ["walkA", "walkB"],
@@ -17,6 +17,8 @@ const MOVES = {
 type Move = keyof typeof MOVES;
 /** Must match the size of `.stage`. */
 const STAGE = { width: 240, ground: 310, person: 270 };
+/** Height of a person of whom only the feet are seen, as in the film. */
+const NEAR = 900;
 
 /** The person before the first page is drawn: the drawing sheet, and how they move. */
 export function PersonCast({ cast, who }: { cast: Cast; who: string }) {
@@ -39,7 +41,7 @@ export function PersonCast({ cast, who }: { cast: Cast; who: string }) {
           <div className={styles.stage} data-move={move}>
             {MOVES[move].map((name, i) => {
               const { url, width, height, x, y, tall } = poses[name];
-              const scale = STAGE.person / tall;
+              const scale = (move === "walk" ? NEAR : STAGE.person) / tall;
               return (
                 <img
                   key={name}

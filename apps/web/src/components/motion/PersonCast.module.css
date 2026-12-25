@@ -49,10 +49,10 @@
 /* Walking runs only after it is chosen. Two steps, as long as in the film. */
 @media (prefers-reduced-motion: no-preference) {
   .stage[data-move="walk"] img {
-    animation: in-turn 1.08s step-end infinite;
+    animation: in-turn 0.92s step-end infinite;
   }
   .stage[data-move="walk"] img + img {
-    animation-delay: -0.54s;
+    animation-delay: -0.46s;
   }
 }
 @keyframes in-turn {

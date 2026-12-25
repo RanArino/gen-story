@@ -400,8 +400,8 @@ it("shows the person, how they move, and draws them again when asked", async () 
   expect(
     screen.getByRole("img", { name: /A woman in a grey coat/ }),
   ).toBeTruthy();
-  fireEvent.click(screen.getByRole("radio", { name: "Walks" }));
-  expect(screen.getByRole("img", { name: "Walks" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("radio", { name: "Walks (feet)" }));
+  expect(screen.getByRole("img", { name: "Walks (feet)" })).toBeTruthy();
   fireEvent.change(screen.getByLabelText("What should be drawn differently"), {
     target: { value: "A red coat" },
   });
