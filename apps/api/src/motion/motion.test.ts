@@ -12,10 +12,12 @@ import {
   createStoryboard,
   motionCore,
   type Motion,
+  type MotionRealPhotos,
 } from "@gen-story/domain";
 import {
   MotionLibrary,
   MotionRenderError,
+  type MotionShot,
 } from "@gen-story/infrastructure/motion";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -266,16 +268,26 @@ async function fixture() {
       },
       { timeout: 15_000, interval: 25 },
     );
-  const create = (start: "new" | "reuse" | "develop", from = "ink-eyes-open") =>
+  const create = (
+    start: "new" | "reuse" | "develop",
+    from = "ink-eyes-open",
+    realPhotos: MotionRealPhotos = "none",
+  ) =>
     service.create("project", {
+      realPhotos,
       start,
       from: start === "new" ? null : from,
       photoIds: ["a", "b"],
       line: "目が合った",
     });
   /** From nothing to a finished film. */
-  const finish = async (start: "new" | "reuse" | "develop", from?: string) => {
-    const { id } = await create(start, from);
+  /** The pictures of every turn of the film made last. */
+  const turns = () =>
+    (renderer.join.mock.calls.at(-1)![1] as MotionShot[]).map(
+      (shot) => shot.pictures,
+    );
+  const finish = async (...how: Parameters<typeof create>) => {
+    const { id } = await create(...how);
     await settled(id, "planned");
     await service.approve("project", id, {});
     return settled(id, "ready");
@@ -294,6 +306,7 @@ async function fixture() {
     settled,
     create,
     finish,
+    turns,
   };
 }
 
@@ -333,6 +346,7 @@ describe("reusing a saved motion", () => {
         from: "ink-eyes-open",
         photoIds: ["a"],
         line: "",
+        realPhotos: "none",
       }),
     ).rejects.toThrow(/needs 2/);
     await expect(
@@ -341,6 +355,7 @@ describe("reusing a saved motion", () => {
         from: "../x",
         photoIds: ["a"],
         line: "",
+        realPhotos: "none",
       }),
     ).rejects.toThrow(/Choose a saved motion/);
   });
@@ -506,7 +521,7 @@ describe("one motion for the whole film", () => {
     // A setting of the whole film reaches every scene.
     f.renderer.clip.mockClear();
     await f.service.adjust("project", id, {
-      settings: { strength: 1.4, length: 1 },
+      settings: { strength: 1.4, length: 1, realPhotos: "none" },
       scenes: moved,
     });
     await f.settled(id, "ready");
@@ -514,10 +529,73 @@ describe("one motion for the whole film", () => {
 
     await expect(
       f.service.adjust("project", id, {
-        settings: { strength: 9, length: 1 },
+        settings: { strength: 9, length: 1, realPhotos: "none" },
         scenes: moved,
       }),
     ).rejects.toThrow(/out of range/);
+  });
+
+  it("stays drawn unless the creator wants the real photos", async () => {
+    const f = await fixture();
+    const { id, film } = await f.finish("reuse", "watercolor-relay");
+    const ends = () =>
+      f
+        .turns()
+        .map(({ photo, drawing }) =>
+          Buffer.compare(photo!, drawing!) === 0 ? "drawing" : "photo",
+        );
+    const show = async (realPhotos: MotionRealPhotos) => {
+      f.renderer.clip.mockClear();
+      const asked = f.ask.mock.calls.length;
+      await f.service.adjust("project", id, {
+        settings: { ...film!.settings, realPhotos },
+        scenes: film!.scenes.map((s) => s.adjust),
+      });
+      await f.settled(id, "ready");
+      expect(f.ask).toHaveBeenCalledTimes(asked);
+      return [ends(), f.renderer.clip.mock.calls.length];
+    };
+    expect(ends()).toEqual(["drawing", "drawing"]);
+    // The next turn begins with whatever the one before it ended on.
+    const [first, second] = f.turns();
+    expect(second!.earlier).toEqual(first!.drawing);
+    expect(await show("last")).toEqual([["drawing", "photo"], 1]);
+    expect(await show("each")).toEqual([["photo", "photo"], 2]);
+  });
+
+  it("a motion written for a drawn film must still arrive at a real photo", async () => {
+    const f = await fixture();
+    const real = f.renderer.stills.getMockImplementation()!;
+    // Ends on the drawing whatever the last picture is.
+    let faulty = true;
+    f.renderer.stills.mockImplementation(async (m, sheets, times, signal) =>
+      real(
+        m,
+        faulty ? { ...sheets, photo: sheets.drawing! } : sheets,
+        times,
+        signal,
+      ),
+    );
+    f.ask.mockImplementation(async (question) => {
+      if (question.prompt.includes("It was rejected")) faulty = false;
+      return { value: structuredClone(f.say[kindOf(question)]), model: "stub" };
+    });
+    await f.finish("new");
+    const asked = prompts(f.ask, "compose");
+    expect(asked).toHaveLength(2);
+    expect(asked[1]).toContain("must be exactly pic_photo");
+  });
+
+  it("a motion that is played once can end on its drawing too", async () => {
+    const f = await fixture();
+    const last = async (choice: MotionRealPhotos) => {
+      await f.finish("reuse", "ink-eyes-open", choice);
+      return f.turns()[0]!;
+    };
+    const drawn = await last("none");
+    expect(drawn.real).toEqual(drawn.second);
+    const photo = await last("last");
+    expect(photo.real).not.toEqual(photo.second);
   });
 
   it("keeps the film and its settings when an adjustment fails", async () => {
@@ -525,7 +603,7 @@ describe("one motion for the whole film", () => {
     const before = await f.finish("new");
     f.renderer.clip.mockRejectedValueOnce(new Error("no space"));
     await f.service.adjust("project", before.id, {
-      settings: { strength: 0.5, length: 1 },
+      settings: { ...before.film!.settings, strength: 0.5 },
       scenes: before.film!.scenes.map((s) => s.adjust),
     });
     const after = await f.settled(before.id, "ready no space");

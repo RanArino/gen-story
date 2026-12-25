@@ -293,9 +293,7 @@ export function motionProblems(m: Motion, photoCount?: number): string[] {
       out.push(`Drawing "${p.name}" needs a prompt.`);
   }
   if (!m.pictures.some((p) => p.source === "photo"))
-    out.push(
-      "The film must end on one of the real photos, so one picture needs source photo.",
-    );
+    out.push("One picture needs source photo: the film ends on it.");
   if (isRepeatable(m)) {
     if (m.seconds > 12)
       out.push("A motion that is repeated takes 6 to 12 seconds.");
@@ -447,6 +445,19 @@ export function motionCore(m: Motion) {
 
 /** Small changes a person makes after the AI has decided. 1 and null leave its choice. */
 export type MotionSettings = { strength: number; length: number };
+/** Where the real photos are shown. Everywhere else a turn ends on its finished drawing. */
+export const MOTION_REAL_PHOTOS = ["none", "last", "each"] as const;
+export type MotionRealPhotos = (typeof MOTION_REAL_PHOTOS)[number];
+export type MotionFilmSettings = MotionSettings & {
+  realPhotos: MotionRealPhotos;
+};
+export function endsOnRealPhoto(
+  choice: MotionRealPhotos,
+  turn: number,
+  turns: number,
+): boolean {
+  return choice === "each" || (choice === "last" && turn === turns - 1);
+}
 export type MotionAdjust = MotionSettings & {
   focus: [x: number, y: number] | null;
   /** Names of the params whose part stays still. */
@@ -579,7 +590,7 @@ export type MotionPiece = {
   motion: Motion | null;
   /** One per photo when the film repeats its motion, otherwise null. */
   scenes: MotionScene[] | null;
-  settings: MotionSettings;
+  settings: MotionFilmSettings;
   /** What the AI still sees as weak after its last allowed correction. */
   remarks: string | null;
   /** Requested change waiting to be applied. */

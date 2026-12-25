@@ -5,6 +5,7 @@ import {
   type Motion,
   type MotionPiece,
   type MotionPlan,
+  type MotionRealPhotos,
   type MotionScene,
 } from "@gen-story/domain";
 import type { SavedMotion } from "@gen-story/infrastructure/motion";
@@ -32,13 +33,21 @@ const compact = (m: Motion) =>
 const attached = (piece: MotionPiece) =>
   `${piece.photoIds.length} photo(s). The attached images are photo 0${piece.photoIds.length > 1 ? ` to photo ${piece.photoIds.length - 1}` : ""}, in the creator's order`;
 
+const ENDING: Record<MotionRealPhotos, string> = {
+  none: "The film stays drawn. Every photo's turn ends on its finished drawing, and a real photo is never on the screen.",
+  last: "The film stays drawn until its end. Every photo's turn ends on its finished drawing; only the last one ends on the whole real photo.",
+  each: "Every photo's turn ends on the whole real photo.",
+};
+const ENDING_IS_FREE =
+  'The creator can change this at any time, so "title", "feeling" and "motion" never say that a real photo appears.';
+
 /** Which photo takes which part in a saved motion that is not repeated. */
 export function planPrompt(
   piece: MotionPiece,
   base: SavedMotion,
   format: Motion["format"],
 ): string {
-  return `You design a very short film (12 to 18 seconds) from ${attached(piece)}. The film is ${format}. It is drawn, moves like the technique it is drawn in, has sound effects, and ends on one real photo. There is no video generation.
+  return `You design a very short film (12 to 18 seconds) from ${attached(piece)}. The film is ${format}. It is drawn, moves like the technique it is drawn in, and has sound effects. There is no video generation. It ends ${piece.settings.realPhotos === "none" ? "on the finished drawing of its last picture, and no real photo is ever on the screen; the picture with source photo uses a photo that is also drawn" : "on one real photo"}. ${ENDING_IS_FREE}
 
 ${creatorLine(piece.line)}
 
@@ -52,7 +61,7 @@ Return the same picture names and sources. Every photo is used. Keep each prompt
 "title", "feeling" and "motion" describe this new film; keep "style" and "sound" close to the original. "slug" is a short English kebab-case name. ${JAPANESE}`;
 }
 const DRAWING =
-  "Each drawing is made from one photo and keeps its exact composition, because the film later moves from the drawing into the photo without a jump. A drawing's prompt (English) names the technique, its marks, colours and light, and what must stay exactly in place. No text, no signature, no recognisable face. The picture with source photo has prompt null.";
+  "Each drawing is made from one photo and keeps its exact composition, because the drawing may later turn into the photo without a jump. A drawing's prompt (English) names the technique, its marks, colours and light, and what must stay exactly in place. No text, no signature, no recognisable face. The picture with source photo has prompt null.";
 
 /** One motion for the whole film, and what is different on each photo. */
 export function filmPlanPrompt(
@@ -75,7 +84,9 @@ ${
 What the renderer can do, in short: brush strokes, stitches or threads laid in order; water, ink, light or frost spreading; a pad rubbing plates onto paper; any per-pixel effect a GPU shader can compute from the drawing (light, relief, water, wind, falling pieces, small travelling objects, a figure's ear or breath). It cannot make a figure walk or turn.`;
   return `You design one film from ${attached(piece)}. The film is ${format}. It is drawn, moves like the technique it is drawn in and has sound effects. There is no video generation.
 
-The film has ONE motion, repeated for every photo (7 to 10 seconds each): one technique, one way a picture arrives, one timing, one palette, one set of sounds. That is what makes it one work. Each photo's turn begins from the photo before it, still on the screen (blank paper for the first), becomes its drawing, lives for a moment, and ends on the whole real photo. So the motion must also carry one picture into the next.
+The film has ONE motion, repeated for every photo (7 to 10 seconds each): one technique, one way a picture arrives, one timing, one palette, one set of sounds. That is what makes it one work. Each photo's turn begins from the photo before it, still on the screen (blank paper for the first), becomes its drawing, lives for a moment, and comes to rest. So the motion must also carry one picture into the next.
+
+${ENDING[piece.settings.realPhotos]} ${ENDING_IS_FREE}
 
 Only a little differs per photo, and it comes from the photo itself: the point the motion starts from or aims at, and which things in it move. You decide both by looking.
 
@@ -123,6 +134,7 @@ export function reviewPrompt(input: {
   times: number[];
   placementOnly: boolean;
   request: string | null;
+  realPhotos: MotionRealPhotos;
 }): string {
   const target = input.placementOnly
     ? `Only the placement can change. Return "params" with new values for what is wrong, or an empty list.\nCurrent params: ${JSON.stringify(input.motion.params)}`
@@ -134,6 +146,7 @@ The first image shows frames in reading order at these seconds: ${input.times.jo
 
 Feeling: ${input.motion.feeling}
 Motion: ${input.motion.motion}
+${input.realPhotos === "none" ? "The creator wants no real photo: the film ends on the finished drawing. That is not a fault." : "The film ends on the whole real photo."}
 
 ${
   input.request
@@ -160,6 +173,7 @@ export function filmComposePrompt(input: {
   images: string[];
   example: SavedMotion;
   base: SavedMotion | null;
+  realPhotos: MotionRealPhotos;
 }): string {
   const { width, height } = motionSize(input.format);
   const { plan } = input;
@@ -171,6 +185,7 @@ The approved plan for the whole film. Build exactly this and return the texts un
 ${JSON.stringify({ title: plan.title, feeling: plan.feeling, style: plan.style, motion: plan.motion, sound: plan.sound })}
 What should happen on each photo:
 ${plan.scenes?.map((s, i) => `${i}. ${s.anchor} / ${s.variation}`).join("\n")}
+${ENDING[input.realPhotos]}
 
 ${imageKey(input.images)}
 The grid images carry pixel coordinates of the film. Measure on them.
@@ -224,6 +239,7 @@ export function filmReviewPrompt(input: {
   times: number[];
   placementOnly: boolean;
   request: string | null;
+  realPhotos: MotionRealPhotos;
 }): string {
   return `You are checking a film from its real frames before anyone sees it. One motion is repeated for ${input.scenes.length} photo(s).
 
@@ -232,6 +248,7 @@ The first image has one row per photo (scene 0 at the top). Its columns show the
 
 Feeling: ${input.film.feeling}
 Motion: ${input.film.motion}
+The creator chose this, so it is not a fault: ${ENDING[input.realPhotos]}
 
 ${
   input.request

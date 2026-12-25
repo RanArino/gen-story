@@ -35,6 +35,8 @@ export type MotionPlanDto = {
     existing: { id: string; imageUrl: string }[];
   }[];
 };
+/** Where the real photos are shown; everywhere else the film stays drawn. */
+export type MotionRealPhotosDto = "none" | "last" | "each";
 export type MotionAdjustDto = {
   strength: number;
   length: number;
@@ -47,7 +49,11 @@ export type MotionAdjustDto = {
 export type MotionFilmDto = {
   width: number;
   height: number;
-  settings: { strength: number; length: number };
+  settings: {
+    strength: number;
+    length: number;
+    realPhotos: MotionRealPhotosDto;
+  };
   scenes: {
     photoId: string;
     anchor: string;
@@ -67,6 +73,7 @@ export type MotionPieceDto = {
   from: string | null;
   photoIds: string[];
   line: string;
+  realPhotos: MotionRealPhotosDto;
   state:
     | "planning"
     | "planned"

@@ -92,7 +92,7 @@ describe("motionProblems", () => {
     expect(motionProblems(motion(), 1)).toEqual([]);
   });
   it.each<[string, (m: Motion) => void, RegExp]>([
-    ["a film without a photo", (m) => m.pictures.pop(), /real photos/],
+    ["a film without a photo", (m) => m.pictures.pop(), /source photo/],
     [
       "an unknown photo",
       (m) => (m.pictures[0]!.photo = 1),

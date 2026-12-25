@@ -297,6 +297,8 @@ export {
   motionSize,
   isRepeatable,
   MOTION_ADJUST_RANGE,
+  endsOnRealPhoto,
+  MOTION_REAL_PHOTOS,
   NO_ADJUST,
   REPEATABLE_PICTURES,
   sceneMotion,
@@ -315,5 +317,7 @@ export type {
   MotionStart,
   MotionAdjust,
   MotionScene,
+  MotionFilmSettings,
+  MotionRealPhotos,
   MotionSettings,
 } from "./motion";

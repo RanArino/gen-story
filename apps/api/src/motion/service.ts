@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import type { ApplicationDependencies } from "@gen-story/application";
 import {
   applyPlacement,
+  endsOnRealPhoto,
   isMotionPieceBusy,
   isRepeatable,
   isVisibleInSceneHistory,
@@ -16,10 +17,12 @@ import {
   scenePlacementProblems,
   type Motion,
   type MotionAdjust,
+  type MotionFilmSettings,
   type MotionPicture,
   type MotionPiece,
   type MotionPlacement,
   type MotionPlan,
+  type MotionRealPhotos,
   type MotionScene,
   type MotionSettings,
   type MotionStart,
@@ -115,7 +118,7 @@ const MAX_REVIEWS = 2;
 const REVIEW_FRAMES = 16;
 /** Photos measured by the AI at the same time. */
 const SCENES_AT_ONCE = 3;
-/** How long the finished photo stands before the film goes on or ends. */
+/** How long the finished picture stands before the film goes on or ends. */
 const HOLD = { once: 1.4, repeated: 0.9 };
 /** Mean difference per colour value that JPEG alone can cause. */
 const SAME_PICTURE = 5;
@@ -152,10 +155,14 @@ export function filmPlanProblems(
   );
 }
 
+const drawingOf = (pictures: MotionPicture[], photo: number) =>
+  pictures.find((p) => p.source === "drawing" && p.photo === photo);
+
 export function planProblems(
   plan: MotionPlan,
   photoCount: number,
   base: Motion,
+  realPhotos: MotionRealPhotos,
 ): string[] {
   const out: string[] = [];
   const shape = (list: MotionPicture[]) =>
@@ -176,6 +183,10 @@ export function planProblems(
   for (let i = 0; i < photoCount; i++)
     if (!plan.pictures.some((p) => p.photo === i))
       out.push(`Photo ${i} is not used.`);
+  if (realPhotos === "none")
+    for (const p of plan.pictures)
+      if (p.source === "photo" && !drawingOf(plan.pictures, p.photo))
+        out.push(`Picture "${p.name}" needs a photo that is also drawn.`);
   return out;
 }
 
@@ -222,6 +233,7 @@ export class MotionService {
       from: piece.from,
       photoIds: piece.photoIds,
       line: piece.line,
+      realPhotos: piece.settings.realPhotos,
       state: piece.state,
       failedAt: piece.failedAt,
       error: piece.error,
@@ -347,6 +359,7 @@ export class MotionService {
       from: string | null;
       photoIds: string[];
       line: string;
+      realPhotos: MotionRealPhotos;
     },
   ): Promise<MotionPieceDto> {
     this.assertReady();
@@ -381,7 +394,7 @@ export class MotionService {
       imagesMade: 0,
       motion: null,
       scenes: null,
-      settings: { strength: 1, length: 1 },
+      settings: { strength: 1, length: 1, realPhotos: input.realPhotos },
       remarks: null,
       request: null,
       videoKey: null,
@@ -452,7 +465,7 @@ export class MotionService {
   async adjust(
     projectId: string,
     id: string,
-    input: { settings: MotionSettings; scenes: MotionAdjust[] },
+    input: { settings: MotionFilmSettings; scenes: MotionAdjust[] },
   ): Promise<MotionPieceDto> {
     const piece = this.idle(projectId, id);
     const { motion, scenes } = piece;
@@ -612,7 +625,10 @@ export class MotionService {
         signal.throwIfAborted();
         save({ state: "composing" });
       }
-      const sheets = await this.sheets(piece);
+      const sheets = await this.sheets(
+        piece,
+        (given ?? piece).settings.realPhotos,
+      );
       let take: Take;
       if (piece.state === "composing") {
         const { model, ...made } = await this.compose(piece, sheets, run);
@@ -772,7 +788,12 @@ export class MotionService {
       let plan: MotionPlan;
       if (once) {
         plan = { ...(answer.value as MotionPlan), scenes: null };
-        problems = planProblems(plan, photos.length, once.motion);
+        problems = planProblems(
+          plan,
+          photos.length,
+          once.motion,
+          piece.settings.realPhotos,
+        );
       } else {
         const film = answer.value as FilmPlanAnswer;
         plan = filmPlan(film);
@@ -829,12 +850,16 @@ export class MotionService {
   }
 
   /** The pictures each turn of the film is made of; one turn when the motion is not repeated. */
-  private async sheets(piece: MotionPiece): Promise<Sheets[]> {
+  private async sheets(
+    piece: MotionPiece,
+    realPhotos: MotionRealPhotos,
+  ): Promise<Sheets[]> {
     const photos = await this.photos(piece);
     const format = await this.format(piece, photos);
     const whole = await Promise.all(photos.map((p) => photoSheet(p, format)));
+    const { pictures, scenes } = piece.plan!;
     const own: Sheets = {};
-    for (const picture of piece.plan!.pictures) {
+    for (const picture of pictures) {
       if (picture.source === "photo") {
         own[picture.name] = whole[picture.photo]!;
         continue;
@@ -849,12 +874,24 @@ export class MotionService {
         forMotion ? null : photos[picture.photo]!,
       );
     }
-    if (!piece.plan!.scenes) return [own];
+    // Without a real photo the motion runs unchanged and arrives at the drawing instead.
+    if (!scenes) {
+      if (!endsOnRealPhoto(realPhotos, 0, 1))
+        for (const picture of pictures)
+          if (picture.source === "photo")
+            own[picture.name] = own[drawingOf(pictures, picture.photo)!.name]!;
+      return [own];
+    }
+    const ends = pictures.map((picture, i) =>
+      endsOnRealPhoto(realPhotos, i, pictures.length)
+        ? whole[i]!
+        : own[picture.name]!,
+    );
     const paper = await paperSheet(format);
-    return piece.plan!.pictures.map((picture, i) => ({
-      earlier: whole[i - 1] ?? paper,
+    return pictures.map((picture, i) => ({
+      earlier: ends[i - 1] ?? paper,
       drawing: own[picture.name]!,
-      photo: whole[i]!,
+      photo: ends[i]!,
     }));
   }
 
@@ -877,7 +914,12 @@ export class MotionService {
     const { signal } = run.abort;
     const plan = piece.plan!;
     const base = await this.base(piece);
-    const format = await this.format(piece, await this.photos(piece));
+    const { realPhotos } = piece.settings;
+    const originals = await this.photos(piece);
+    const format = await this.format(piece, originals);
+    const photos = await Promise.all(
+      originals.map((p) => photoSheet(p, format)),
+    );
     // Written on a photo that follows another one, so the way from photo to photo is tried too.
     const lead = Math.min(1, sheets.length - 1);
     const { title, feeling, style, motion: moves, sound } = plan;
@@ -894,26 +936,32 @@ export class MotionService {
     });
     const perScene = Math.max(3, Math.min(8, Math.round(24 / sheets.length)));
     const imagesFor = async (scene: number) => {
-      const { earlier, drawing, photo } = sheets[scene]!;
+      const { earlier, drawing } = sheets[scene]!;
       return Promise.all([
         filmSized(drawing!, format),
         gridSheet(drawing!, format),
-        filmSized(photo!, format),
+        filmSized(photos[scene]!, format),
         filmSized(earlier!, format),
       ]);
     };
     const names = [
       'drawing "drawing"',
       'drawing "drawing" with the coordinate grid',
-      'photo "photo"',
-      'photo "earlier", on the screen when this turn begins',
+      "the real photo",
+      'picture "earlier", on the screen when this turn begins',
     ];
-    const checkScene = (film: Motion, scene: MotionScene, i: number) =>
+    const checkScene = (
+      film: Motion,
+      scene: MotionScene,
+      i: number,
+      photo?: Buffer,
+    ) =>
       this.check(
         sceneMotion(film, scene, piece.settings).motion,
         sheets[i]!,
         signal,
         perScene,
+        photo,
       );
 
     let { model } = piece;
@@ -956,11 +1004,12 @@ export class MotionService {
           task: "compose",
           schema: COMPOSE_SCHEMA,
           prompt: filmComposePrompt({
-            ...{ piece, plan, lead, format, example, base },
+            ...{ piece, plan, lead, format, example, base, realPhotos },
             images: names,
           }),
           images: await imagesFor(lead),
           sheets: sheets[lead]!,
+          photo: photos[lead]!,
           run,
           frames: perScene,
           build: (value) => complete(value as Motion),
@@ -1039,7 +1088,7 @@ export class MotionService {
       const answer = await this.agent.ask({
         task: "review",
         prompt: filmReviewPrompt({
-          ...{ film, scenes, placementOnly, request },
+          ...{ film, scenes, placementOnly, request, realPhotos },
           images: shown,
           times: reviewTimes(film, perScene),
         }),
@@ -1067,7 +1116,12 @@ export class MotionService {
         const wrong = scenePlacementProblems(nextFilm, scene.params);
         const checked: Checked = wrong.length
           ? { frames: null, problems: wrong }
-          : await checkScene(nextFilm, scene, i);
+          : await checkScene(
+              nextFilm,
+              scene,
+              i,
+              review.motion ? photos[i] : undefined,
+            );
         problems.push(...checked.problems);
         if (!checked.frames) break;
         nextFrames.push(checked.frames);
@@ -1167,6 +1221,7 @@ export class MotionService {
           times: reviewTimes(motion),
           placementOnly,
           request,
+          realPhotos: piece.settings.realPhotos,
         }),
         schema: placementOnly ? REVIEW_PLACEMENT_SCHEMA : REVIEW_MOTION_SCHEMA,
         images,
@@ -1212,6 +1267,8 @@ export class MotionService {
     prompt: string;
     images: Buffer[];
     sheets: Sheets;
+    /** Given when shaders are written: they must also arrive at the real photo. */
+    photo?: Buffer;
     run: Run;
     frames?: number;
     /** Share of the film that is already placed. */
@@ -1238,6 +1295,7 @@ export class MotionService {
         sheets,
         signal,
         input.frames,
+        input.photo,
       );
       if (checked.frames)
         return {
@@ -1258,6 +1316,7 @@ export class MotionService {
     sheets: Sheets,
     signal: AbortSignal,
     frames?: number,
+    photo?: Buffer,
   ): Promise<Checked & { motion?: Motion }> {
     let motion: Motion;
     try {
@@ -1268,7 +1327,10 @@ export class MotionService {
         problems: [error instanceof Error ? error.message : String(error)],
       };
     }
-    return { motion, ...(await this.check(motion, sheets, signal, frames)) };
+    return {
+      motion,
+      ...(await this.check(motion, sheets, signal, frames, photo)),
+    };
   }
 
   private async check(
@@ -1276,6 +1338,7 @@ export class MotionService {
     sheets: Sheets,
     signal: AbortSignal,
     frames?: number,
+    photo?: Buffer,
   ): Promise<Checked> {
     const problems = motionProblems(motion);
     if (problems.length) return { frames: null, problems };
@@ -1304,7 +1367,20 @@ export class MotionService {
           signal,
         ),
       );
+      const shown = all.slice(0, -exact.length);
       const seen = all.slice(-exact.length);
+      // A film that stays drawn cannot show that the motion misses a real photo, and the
+      // creator may ask for one later.
+      if (photo && !sheets.photo!.equals(photo)) {
+        const at = end - hold;
+        const real = { ...sheets, photo };
+        seen.push(
+          ...(await this.alone(() =>
+            this.renderer.stills(motion, real, [at], signal),
+          )),
+        );
+        exact.push({ at, what: "pic_photo", pictures: [photo] });
+      }
       for (const [i, { at, what, pictures }] of exact.entries()) {
         const apart = Math.min(
           ...(await Promise.all(pictures.map((p) => difference(seen[i]!, p)))),
@@ -1314,10 +1390,7 @@ export class MotionService {
             `At ${at.toFixed(2)} s the screen must be exactly ${what}, whole (zoom 1, no tint, no grain), but it differs by ${apart.toFixed(1)} of 255 on average.`,
           );
       }
-      return {
-        frames: problems.length ? null : all.slice(0, -exact.length),
-        problems,
-      };
+      return { frames: problems.length ? null : shown, problems };
     } catch (error) {
       signal.throwIfAborted();
       if (error instanceof MotionRenderError)

@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { MOTION_LIMITS } from "@gen-story/domain";
+import { MOTION_LIMITS, MOTION_REAL_PHOTOS } from "@gen-story/domain";
 import { z } from "zod";
 import type { ApiDependencies } from "../app/create-api-context";
 import { readJsonBody, sendJson } from "../http/json";
@@ -13,6 +13,7 @@ const createSchema = z
     from: z.string().max(80).nullable().default(null),
     photoIds: z.array(z.string().min(1)).min(1).max(MOTION_LIMITS.filmPhotos),
     line: z.string().trim().max(400).default(""),
+    realPhotos: z.enum(MOTION_REAL_PHOTOS).default("none"),
   })
   .strict();
 const approveSchema = z
@@ -24,7 +25,9 @@ const reviseSchema = z
 const settings = { strength: z.number(), length: z.number() };
 const adjustSchema = z
   .object({
-    settings: z.object(settings).strict(),
+    settings: z
+      .object({ ...settings, realPhotos: z.enum(MOTION_REAL_PHOTOS) })
+      .strict(),
     scenes: z
       .array(
         z

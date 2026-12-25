@@ -3,13 +3,24 @@ import { desc, eq } from "drizzle-orm";
 import type { GenStoryDatabase } from "../db/client";
 import { motionPieces } from "../db/schema";
 
-/** Films made before one motion could be repeated have neither scenes nor settings. */
-const read = (document: string): MotionPiece => ({
-  scenes: null,
-  settings: { strength: 1, length: 1 },
-  ...(JSON.parse(document) as Omit<MotionPiece, "scenes" | "settings"> &
-    Partial<Pick<MotionPiece, "scenes" | "settings">>),
-});
+/**
+ * Films made before one motion could be repeated have neither scenes nor settings, and films
+ * made before the real photos became a choice always show them.
+ */
+const read = (document: string): MotionPiece => {
+  const piece = JSON.parse(document) as Omit<
+    MotionPiece,
+    "scenes" | "settings"
+  > & { scenes?: MotionPiece["scenes"]; settings?: object };
+  return {
+    ...piece,
+    scenes: piece.scenes ?? null,
+    settings: {
+      ...{ strength: 1, length: 1, realPhotos: "each" },
+      ...piece.settings,
+    },
+  };
+};
 
 export class SqliteMotionPieceRepository {
   constructor(private readonly db: GenStoryDatabase) {}
