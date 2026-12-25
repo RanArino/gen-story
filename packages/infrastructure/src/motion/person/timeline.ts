@@ -19,6 +19,8 @@ const MARGIN = 40;
 const GAP = 24;
 /** Seconds in which a page slides over the one before it. */
 export const TURN = 0.55;
+/** Seconds that every page is seen at least. */
+const SHORTEST = 3;
 /** Characters that appear in a second, and that are read in a second. */
 const WRITTEN = 9;
 const READ = 6;
@@ -220,25 +222,25 @@ export function pageTimes(page: PersonPage): PageTimes {
   let walk: PageTimes["walk"] = null;
   let turns: number | null = null;
   if (isWalk(story.action) && place.figure?.from) {
-    const { horizon, scale, from, to } = place.figure;
-    const path = { horizon, scale, from, to, aspect: page.aspect };
+    const { from } = place.figure;
+    const path = { ...place.figure, from, aspect: page.aspect };
     const plan = planWalk(path);
     if ("problems" in plan) throw new Error(plan.problems.join(" "));
     const measured = plan.steps;
     let steps = measured;
-    let begins = start - 0.2;
-    // Someone who goes on walking is on the way from the beginning to the end of the page.
+    const begins = start - 0.2;
+    // Someone who goes on walking is on the way until the page ends, if there is a way.
     const goesOn = story.action === "walkAway";
     if (goesOn) {
+      end = Math.max(end, SHORTEST);
       const all = Math.ceil((end - begins) / STEP_SECONDS);
       steps += stepsBeyond(path, steps, all - steps);
-      begins = Math.max(begins, end - steps * STEP_SECONDS);
     }
     walk = {
       ...{ from: begins, to: begins + steps * STEP_SECONDS },
       ...{ steps, measured },
     };
-    end = Math.max(end, walk.to + (goesOn ? 0 : 0.9));
+    end = Math.max(end, walk.to + (goesOn && walk.to >= end ? 0 : 0.9));
   } else if (story.action === "lookUp" || story.action === "lookAside") {
     turns = start + 1.1;
     end = Math.max(end, turns + 1.7);
@@ -254,11 +256,7 @@ export function pageTimes(page: PersonPage): PageTimes {
     end = Math.max(ends + 1.6, says + spoken / READ + 1.2);
   }
   // Whole frames, so that the clips of a film add up exactly.
-  const seconds = Math.ceil(Math.max(end, 3) * FPS) / FPS;
-  if (walk && story.action === "walkAway" && !closeUp) {
-    const late = seconds - walk.to;
-    walk = { ...walk, from: walk.from + late, to: seconds };
-  }
+  const seconds = Math.ceil(Math.max(end, SHORTEST) * FPS) / FPS;
   return { seconds, words: { at: wordsAt }, walk, turns, closeUp };
 }
 export const pageSeconds = (page: PersonPage) => pageTimes(page).seconds;

@@ -58,6 +58,7 @@ export type Measured = {
     feet: number[];
     head: number;
     toward: number[] | null;
+    ahead: number[] | null;
   } | null;
   light: {
     tint: number[];
@@ -87,7 +88,7 @@ export function placeFrom(
   if (page.action !== "absent" && !measured.figure)
     problems.push('"figure" is missing; the person appears on this page.');
   if (page.action !== "absent" && measured.figure) {
-    const { feet, head, toward } = measured.figure;
+    const { feet, head, toward, ahead } = measured.figure;
     const horizon = measured.horizon / height;
     const to = point(feet);
     const tall = to[1] - head / height;
@@ -109,7 +110,10 @@ export function placeFrom(
       );
     if (to[0] < 0.04 || to[0] > 0.96 || to[1] > 1.3)
       problems.push("The person stands outside the picture.");
-    figure = { horizon, scale, from: null, to };
+    figure = {
+      ...{ horizon, scale, from: null, to },
+      ahead: ahead ? point(ahead)[1] : null,
+    };
     if (!problems.length && isWalk(page.action)) {
       if (!toward) problems.push('"toward" is missing; the person walks here.');
       else {
@@ -231,6 +235,7 @@ function pixelsOf(place: PagePlace | undefined, { width, height }: Size) {
         (figure.to[1] - personHeight(figure.to[1], figure)) * height,
       ),
       toward: figure.from && px(figure.from),
+      ahead: figure.ahead && px([figure.to[0], figure.ahead]),
     },
     light: {
       ...{ tint: light.tint, side: light.side, rim: light.rim },

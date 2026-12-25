@@ -123,11 +123,19 @@ export function walkerAt(walk: Walk, progress: number): PicturePoint {
   );
 }
 
-/** How many of the wanted steps someone who does not stop goes on beyond the end of `steps`. */
-export function stepsBeyond(walk: Walk, steps: number, wanted: number): number {
+/**
+ * How many of the wanted steps someone who does not stop goes on beyond the end of `steps`, as far
+ * as the free ground reaches and they can still be followed.
+ */
+export function stepsBeyond(
+  walk: Walk & { ahead: number | null },
+  steps: number,
+  wanted: number,
+): number {
   let more = 0;
   while (more < wanted) {
     const [x, y] = walkerAt(walk, (steps + more + 1) / steps);
+    if (y < (walk.ahead ?? walk.to[1])) break;
     if (x < 0.04 || x > 0.96 || personHeight(y, walk) < SMALLEST_PERSON) break;
     more++;
   }

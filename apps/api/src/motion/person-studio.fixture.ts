@@ -76,6 +76,7 @@ export const measured = {
     feet: [300, 900],
     head: 500,
     toward: [300, 1300] as number[] | null,
+    ahead: null as number[] | null,
   },
   light: {
     ...{ tint: [1, 1, 1], side: 0.2, rim: null, night: false },

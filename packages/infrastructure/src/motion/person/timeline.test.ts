@@ -11,7 +11,7 @@ import {
 } from "./timeline.js";
 
 const place: Pick<PagePlace, "figure" | "light" | "areas"> = {
-  figure: { horizon: 0.5, scale: 1, from: null, to: [0.3, 0.95] },
+  figure: { horizon: 0.5, scale: 1, from: null, to: [0.3, 0.95], ahead: null },
   light: {
     tint: [1, 1, 1],
     side: 0,
@@ -43,12 +43,22 @@ const near = (change: Partial<PersonPage> = {}) =>
 const overlap = (a: Box, b: Box) =>
   Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left) > 1 &&
   Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top) > 1;
-const walking = (action: "walkAway" | "walkAwayAndStop", words = ["一二三"]) =>
+const walking = (
+  action: "walkAway" | "walkAwayAndStop",
+  words = ["一二三"],
+  ahead: number | null = 0.55,
+) =>
   page({
     story: { action, words, closeUp: null },
     place: {
       ...place,
-      figure: { horizon: 0.52, scale: 1.02, from: [0.8, 1.42], to: [0.8, 0.8] },
+      figure: {
+        horizon: 0.52,
+        scale: 1.02,
+        from: [0.8, 1.42],
+        to: [0.8, 0.8],
+        ahead,
+      },
     },
     aspect: 1,
   });
@@ -122,7 +132,7 @@ it("shows someone who walks on from the beginning to the end of the page", () =>
   const { walk, seconds } = pageTimes(on);
   expect(walk!.steps).toBeGreaterThan(walk!.measured);
   expect(walk!.from).toBeLessThan(1);
-  expect(walk!.to).toBeCloseTo(seconds, 6);
+  expect(seconds - walk!.to).toBeLessThan(1 / 30);
   const at = (t: number) => pageMoment(on, t).person!;
   // Beyond the measured end, but as fast as before and never standing.
   const { height } = pageLayout(on).panel;
@@ -132,6 +142,10 @@ it("shows someone who walks on from the beginning to the end of the page", () =>
     (_, i) => at(2 + i / 30).poses.at(-1)!.name,
   );
   expect(new Set(names)).toEqual(new Set(["walkA", "walkB", "stand"]));
+  // Without free ground ahead they stop where it ends, and rest there.
+  const blocked = pageTimes(walking("walkAway", on.story.words, null));
+  expect(blocked.walk!.steps).toBe(blocked.walk!.measured);
+  expect(blocked.walk!.to).toBeLessThan(blocked.seconds - 0.8);
 });
 
 it("opens the mouth only while words appear, and rests afterwards", () => {

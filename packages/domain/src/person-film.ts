@@ -170,6 +170,8 @@ export type PagePlace = {
     from: PicturePoint | null;
     /** Where the person stands, or where a walk ends. */
     to: PicturePoint;
+    /** Height in the drawing to which the free ground ahead reaches; null when it ends at `to`. */
+    ahead: number | null;
   } | null;
   light: PlaceLight;
   /** Polygons [x, y, x, y, ...]; lamps are [x, y, radius]. */

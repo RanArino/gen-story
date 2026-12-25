@@ -218,7 +218,10 @@ const point = list(number);
 export const MEASURE_SCHEMA = object({
   horizon: number,
   figure: orNull(
-    object({ why: text, feet: point, head: number, toward: orNull(point) }),
+    object({
+      ...{ why: text, feet: point, head: number },
+      ...{ toward: orNull(point), ahead: orNull(point) },
+    }),
   ),
   light: object({
     tint: point,

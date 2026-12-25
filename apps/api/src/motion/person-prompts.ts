@@ -168,7 +168,7 @@ The creator now says: ${JSON.stringify(input.request)}
 Return the complete story with that change and nothing else changed. Words and actions cost nothing. New pictures cost the creator money: "technique", "figure", the page and photo of the "closeUp" and its "endsOn" stay word for word unless the creator's wish cannot be met otherwise.
 
 "places": pages (counted from 0) whose picture should be arranged differently although the story stays: where the person stands or walks, their size, the light on them, what moves in the picture. "wish" says in English what should be different there. Otherwise an empty list.
-"said" tells the creator in one Japanese sentence what you changed, or why it cannot be done. ${PAGE_NAMES} If their wish is unclear, change nothing and ask.
+"said" tells the creator in one Japanese sentence what will be different in the film (「…にします。」; it is not made yet), or why it cannot be done. ${PAGE_NAMES} If their wish is unclear, change nothing and ask.
 ${FIELDS}
 ${QUESTION}`;
 }
@@ -336,9 +336,10 @@ type Pixels = { width: number; height: number };
 const MEASURE = `- "horizon": the y of our eye level: where level edges of walls, roofs, rails and roads that lead away from us would meet. It is often hidden behind houses or trees; work it out from those lines. Seen from a tower or a slope it lies far above the heads of people. It may lie outside the picture.
 - "figure": null when nobody is there. Otherwise:
   - "why": in a few words, what ground this is.
-  - "feet": [x, y], the point on the ground between the feet where the person stands, or where their walk ends. Firm ground that a person would use, not water, hedges, rails or a wall. Someone who walks away without stopping goes on about 5 m beyond it in the same line, so the way ahead must be free there. The person is laid over the whole picture, so nothing nearer to us may stand where the body will be. It may be a little below the lower edge when the person is so near that the feet are not seen.
+  - "feet": [x, y], the point on the ground between the feet where the person stands, or where their walk ends. Firm ground that a person would use, not water, hedges, rails or a wall. The person is laid over the whole picture, so nothing nearer to us may stand where the body will be. It may be a little below the lower edge when the person is so near that the feet are not seen.
   - "head": the y of the top of the head of an adult of 1.72 m who stands exactly there. Compare with things near that spot: doors 2 m, railings 1.1 m, steps 0.17 m, cars 1.5 m.
   - "toward": null unless the person walks. Then [x, y], a point on the ground nearer to us from which they come, so that the path leads away from us along the ground, at most 25 degrees to the side.
+  - "ahead": null unless the person walks away without stopping. Then [x, y], the farthest point straight ahead of the feet that they could still reach on the same free ground, or null when water, a hedge, a rope, a wall or people are right in front of them. For such a person choose a place with several metres of free way ahead.
   Let the person be 0.25 to 0.75 of the height of the picture where the place allows it, beside the main thing in the picture and not over it.
 - "light", the light of the picture on the person: "tint" [r, g, b] multiplies their colours ([1, 1, 1] plain daylight, about [0.4, 0.38, 0.55] a dark night); "side" -1 lit from the left to 1 from the right; "rim" [r, g, b] a bright edge from a low sun or lamp behind them, or null; "night"; "shadowLean" -1 the shadow falls to the left to 1 to the right; "shadowStrength" 0 none (overcast, night) to 0.6 hard sun.
 - "leaves", "water", "sky": outlines [x, y, x, y, ...] of what the wind or the current really moves, close to its edges. Leave out buildings, stones, trunks, signs and people. Empty lists where there is none.
