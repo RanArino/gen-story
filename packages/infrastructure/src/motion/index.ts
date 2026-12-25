@@ -1,4 +1,5 @@
 export * from "./library.js";
+export * from "./characters.js";
 export * from "./render.js";
 export { soundEvents, synthesizeMotionSound } from "./sound.js";
 export * from "./person/render.js";
