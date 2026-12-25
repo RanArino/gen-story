@@ -5,6 +5,7 @@ import { useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { MotionAdjustDto, MotionFilmDto } from "@gen-story/shared";
 import { apiUrl } from "../../lib/api-client";
 import styles from "./Motion.module.css";
+import { RealPhotosChoice } from "./RealPhotosChoice";
 
 export type FilmAdjustment = {
   settings: MotionFilmDto["settings"];
@@ -41,9 +42,24 @@ export function MotionFilm({
   const secondsOf = (i: number) =>
     film.scenes[i]!.seconds * settings.length * adjusts[i]!.length;
   const total = film.scenes.reduce((sum, _, i) => sum + secondsOf(i), 0);
-  const wholeChanged = !same(settings, film.settings);
+  const wholeChanged =
+    settings.strength !== film.settings.strength ||
+    settings.length !== film.settings.length;
+  /** The picture photo `i` ends on, which is also what the next one begins with. */
+  const endChanged = (i: number) =>
+    [settings, film.settings]
+      .map(
+        ({ realPhotos }) =>
+          realPhotos === "each" ||
+          (realPhotos === "last" && i === film.scenes.length - 1),
+      )
+      .reduce((now, before) => now !== before);
   const changed = film.scenes.filter(
-    (s, i) => wholeChanged || !same(adjusts[i], s.adjust),
+    (s, i) =>
+      wholeChanged ||
+      !same(adjusts[i], s.adjust) ||
+      endChanged(i) ||
+      (i > 0 && endChanged(i - 1)),
   ).length;
 
   const sliders = (
@@ -93,6 +109,11 @@ export function MotionFilm({
         {sliders(settings, total, (next) =>
           setSettings((s) => ({ ...s, ...next })),
         )}
+        <RealPhotosChoice
+          legend={t("realPhotos")}
+          value={settings.realPhotos}
+          onChange={(realPhotos) => setSettings((s) => ({ ...s, realPhotos }))}
+        />
       </fieldset>
 
       <h4>{t("perPhoto")}</h4>

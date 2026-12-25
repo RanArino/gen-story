@@ -56,6 +56,7 @@ const piece = (change: Partial<MotionPieceDto>): MotionPieceDto => ({
   from: null,
   photoIds: ["a"],
   line: "",
+  realPhotos: "none",
   state: "ready",
   failedAt: null,
   error: null,
@@ -143,6 +144,7 @@ it("reuses a saved motion with exactly the photos it needs, in the chosen order"
       from: "ink",
       photoIds: ["c", "a"],
       line: "",
+      realPhotos: "last",
     }),
   );
 });
@@ -221,7 +223,7 @@ it("changes one photo of a finished film by hand and leaves the rest to the AI",
     adjust,
     imageUrl: null,
   });
-  const settings = { strength: 1, length: 1 };
+  const settings = { strength: 1, length: 1, realPhotos: "none" as const };
   await show({
     pieces: [
       piece({
@@ -234,6 +236,13 @@ it("changes one photo of a finished film by hand and leaves the rest to the AI",
     ],
   });
   expect(button("Apply changes").disabled).toBe(true);
+  const whole = within(screen.getByRole("group", { name: "Whole film" }));
+  // The second photo also begins with what the first one ends on.
+  fireEvent.click(whole.getByRole("radio", { name: "Only the last one" }));
+  expect(button("Apply changes (export 1 scene)").disabled).toBe(false);
+  fireEvent.click(whole.getByRole("radio", { name: "After every drawing" }));
+  expect(button("Apply changes (export 2 scenes)").disabled).toBe(false);
+  fireEvent.click(whole.getByRole("radio", { name: /Never/ }));
   const second = within(screen.getByRole("group", { name: "Photo 2" }));
   fireEvent.click(second.getByRole("checkbox", { name: "Water" }));
   fireEvent.keyDown(second.getByRole("button", { name: /works from/ }), {
@@ -259,14 +268,17 @@ it("changes one photo of a finished film by hand and leaves the rest to the AI",
 it("lets a repeatable motion take as many photos as wanted", async () => {
   await show({ motions: [{ ...saved, photosNeeded: null }] });
   fireEvent.click(button("Use this motion"));
+  // Such a film stays drawn unless the creator wants the real photos.
+  const never = screen.getByRole<HTMLInputElement>("radio", { name: /Never/ });
+  expect(never.checked).toBe(true);
+  fireEvent.click(screen.getByRole("radio", { name: "Only the last one" }));
   for (const name of ["photo a", "photo b", "photo c"])
     fireEvent.click(screen.getByRole("checkbox", { name }));
   fireEvent.click(button("See a plan"));
   await waitFor(() =>
-    expect(vi.mocked(api.createMotion).mock.calls[0]![1].photoIds).toEqual([
-      "a",
-      "b",
-      "c",
-    ]),
+    expect(vi.mocked(api.createMotion).mock.calls[0]![1]).toMatchObject({
+      photoIds: ["a", "b", "c"],
+      realPhotos: "last",
+    }),
   );
 });

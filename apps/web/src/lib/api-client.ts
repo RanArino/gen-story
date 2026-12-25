@@ -1254,6 +1254,7 @@ export async function createMotion(
     from: string | null;
     photoIds: string[];
     line: string;
+    realPhotos: MotionPiece["realPhotos"];
   },
 ): Promise<MotionPiece> {
   return request("POST", motionBase(projectId), input);
@@ -1281,7 +1282,7 @@ export async function adjustMotion(
   projectId: string,
   pieceId: string,
   change: {
-    settings: { strength: number; length: number };
+    settings: import("@gen-story/shared").MotionFilmDto["settings"];
     scenes: import("@gen-story/shared").MotionAdjustDto[];
   },
 ): Promise<MotionPiece> {

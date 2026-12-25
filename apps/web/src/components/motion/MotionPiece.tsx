@@ -222,6 +222,7 @@ export function MotionPiece({
                         from: piece.from,
                         photoIds: piece.photoIds,
                         line: piece.line,
+                        realPhotos: piece.realPhotos,
                       });
                       await deleteMotion(projectId, piece.id);
                     })
