@@ -9,6 +9,7 @@ import type { ApiDependencies } from "../app/create-api-context";
 import type { Router } from "../http/router";
 import { getParam } from "../http/router";
 import { readJsonBody, sendJson } from "../http/json";
+import { sendRanged } from "../http/ranged";
 import { InvalidFilmTemplateError } from "./service";
 
 // Ranges are checked by the domain (`layoutOverrideError`); this keeps the shape explicit.
@@ -341,40 +342,10 @@ export function registerFilmRoutes(router: Router, deps: ApiDependencies) {
       );
       const headers = {
         "content-type": "video/mp4",
-        "accept-ranges": "bytes",
         "cache-control": "private, no-store",
         "content-disposition": `${download ? "attachment" : "inline"}; filename="${job.chapterId ? "chapter" : "film"}-${job.id}.mp4"`,
       };
-      const range = req.headers.range;
-      if (range) {
-        const match = /^bytes=(\d*)-(\d*)$/.exec(range);
-        let start = match?.[1] ? Number(match[1]) : 0;
-        let end = match?.[2] ? Number(match[2]) : data.length - 1;
-        if (match && !match[1] && match[2]) {
-          start = Math.max(0, data.length - Number(match[2]));
-          end = data.length - 1;
-        }
-        if (
-          !match ||
-          (!match[1] && !match[2]) ||
-          start > end ||
-          start >= data.length
-        ) {
-          res.writeHead(416, { "content-range": `bytes */${data.length}` });
-          res.end();
-          return;
-        }
-        end = Math.min(end, data.length - 1);
-        res.writeHead(206, {
-          ...headers,
-          "content-range": `bytes ${start}-${end}/${data.length}`,
-          "content-length": end - start + 1,
-        });
-        res.end(data.subarray(start, end + 1));
-      } else {
-        res.writeHead(200, { ...headers, "content-length": data.length });
-        res.end(data);
-      }
+      sendRanged(req, res, data, headers);
     }),
   );
 }

@@ -21,7 +21,8 @@
     "stepGenerate": "3 · Generate",
     "stepReview": "4 · Review",
     "stepChat": "AI refine",
-    "stepFilm": "Film"
+    "stepFilm": "Film",
+    "stepMotion": "Motion"
   },
   "projects": {
     "title": "Projects",
@@ -1271,5 +1272,93 @@
       "history": "Earlier exports ({count})",
       "play": "Play"
     }
+  },
+  "motion": {
+    "title": "Motion",
+    "subtitle": "The AI designs a drawing style, motion and sound for your photos and makes a short film. Save a motion you like and use it on other photos.",
+    "loading": "Loading…",
+    "needsRuntime": "To make motion, choose Claude or Codex as the AI runtime in Settings.",
+    "works": "Films",
+    "make": "Make",
+    "chooseStart": "1. Where to start",
+    "startNew": "A new motion",
+    "startNewHint": "The AI looks at your photos and designs a style and motion you have not made yet.",
+    "previewOf": "Preview of {title}",
+    "noPreview": "Use this motion once and its preview appears here.",
+    "photoCount": "{count, plural, one {# photo} other {# photos}}",
+    "developedFrom": "Developed from “{title}”",
+    "reuse": "Use this motion",
+    "develop": "Develop it",
+    "choosePhotos": "2. Choose photos (1 to {max}, used in this order)",
+    "choosePhotosExact": "{count, plural, one {2. Choose # photo} other {2. Choose # photos, used in this order}}",
+    "newHint": "A film usually ends on the last photo you choose.",
+    "reuseHint": "The motion and sound of “{title}” stay the same. Only positions such as eyes and lamps are measured again on the new photos.",
+    "developHint": "Keeps part of “{title}” and makes a different motion from it.",
+    "noPhotos": "This project has no photos.",
+    "addPhotos": "Add photos",
+    "line": "3. A line from you (optional)",
+    "linePlaceholder": "For example: our eyes met and I held my breath",
+    "askPlan": "See a plan",
+    "askPlanHint": "No image is generated at this step.",
+    "waitForOther": "You can start when the current film is finished.",
+    "untitled": "Thinking of a plan",
+    "state": {
+      "planning": "Planning",
+      "planned": "Waiting for you",
+      "drawing": "Drawing",
+      "composing": "Making the motion",
+      "rendering": "Exporting",
+      "ready": "Finished",
+      "failed": "Stopped"
+    },
+    "madeBy": {
+      "reuse": "Uses “{title}”",
+      "develop": "Developed from “{title}”"
+    },
+    "step": {
+      "planning": "Plan",
+      "drawing": "Drawings",
+      "composing": "Motion",
+      "rendering": "Export"
+    },
+    "working": {
+      "read": "Looking at the photos",
+      "draw": "Drawing (a few minutes per picture)",
+      "write": "Building the motion and sound (can take over ten minutes)",
+      "check": "Checking real frames and correcting",
+      "render": "Exporting the video"
+    },
+    "stop": "Stop",
+    "stopping": "Stopping. A picture that is being drawn is kept when it is finished.",
+    "plan": {
+      "feeling": "Feeling",
+      "style": "Style",
+      "motion": "Motion",
+      "sound": "Sound"
+    },
+    "drawing": "Drawing {number}",
+    "fromPhoto": "Original photo",
+    "drawNew": "Draw a new one",
+    "useExisting": "Use this existing picture of the photo",
+    "approve": "{count, plural, =0 {Make this (no new images)} one {Make this (# new image)} other {Make this (# new images)}}",
+    "anotherPlan": "See another plan",
+    "approveHint": "New images use your Codex allowance. The photos themselves are not altered.",
+    "failed": "Stopped at “{step}”. Finished drawings are kept, so you can continue from there.",
+    "changeFailed": "The change could not be made. The film is as it was.",
+    "reason": "Details",
+    "remarks": "The AI’s own view: {text}",
+    "change": "What should change",
+    "changePlaceholder": "For example: hold the last photo a little longer",
+    "applyChange": "Change it",
+    "save": "Save this motion",
+    "saved": "Saved",
+    "continue": "Continue",
+    "download": "Download",
+    "delete": "Delete",
+    "deleteTitle": "Delete “{title}”?",
+    "deleteText": "This deletes the film and the pictures drawn for it. It cannot be undone.",
+    "deleteSavedText": "This deletes the film. The saved motion and its preview stay.",
+    "keep": "Keep it",
+    "imagesMade": "Images made for this film: {count}"
   }
 }

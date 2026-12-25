@@ -23,7 +23,7 @@ Keep the existing look; extend it rather than introducing a new style.
 
 - **Shell:** `apps/web/src/components/AppShell.tsx` — dark navy sidebar
   (`#101827`) with stage navigation (Photos → Storyboard → Generate → Review →
-  Film, plus Projects and Settings), light canvas (`#f5f7fa`), body text
+  Film → Motion, plus Projects and Settings), light canvas (`#f5f7fa`), body text
   `#152033`, Inter/system-ui font stack. The optional agent chat panel adds a
   third column.
 - **Accent:** primary blue `#1a56db`; danger red `#dc2626`; muted text
@@ -73,6 +73,10 @@ Keep the existing look; extend it rather than introducing a new style.
   groups that wrap as whole units; the action that opens a dialog sits next to
   the value it changes. The photo organizer owns the Chapter duration control
   and shows the calculated time per photo and any pending AI title on the card.
+- **Motion screen:** `motion/MotionPage.tsx` lists films first and the starter
+  below. Previews are native `<video controls>` with explicit size, a poster and
+  `preload="none"`; nothing autoplays. The button that starts drawing always
+  names the number of new images. It uses the Film palette.
 - **Film controls:** match the Film's forest-green and paper palette
   (`#294f3d`, `#536b5c`, `#dce3df`, focus `#91b69e`) in
   `FilmWorkspace.module.css`. Use a switch (`role="switch"` checkbox) for an

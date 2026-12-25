@@ -28,6 +28,7 @@ export function AppShell({ children, projectId }: Props) {
       (isActive(`/projects/${projectId}/review`) ||
         isActive(`/projects/${projectId}/photos`) ||
         isActive(`/projects/${projectId}/film`) ||
+        isActive(`/projects/${projectId}/motion`) ||
         isActive(`/projects/${projectId}/generate`)));
   const isStoryboardPage =
     projectId != null && isActive(`/projects/${projectId}/storyboard`);
@@ -89,6 +90,12 @@ export function AppShell({ children, projectId }: Props) {
                 className={`${styles.stepButton} ${isActive(`/projects/${projectId}/film`) ? styles.stepButtonActive : ""}`}
               >
                 {tNav("stepFilm")}
+              </Link>
+              <Link
+                href={`/projects/${projectId}/motion`}
+                className={`${styles.stepButton} ${isActive(`/projects/${projectId}/motion`) ? styles.stepButtonActive : ""}`}
+              >
+                {tNav("stepMotion")}
               </Link>
             </>
           )}

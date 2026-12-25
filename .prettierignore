@@ -6,3 +6,5 @@ data/uploads/
 pnpm-lock.yaml
 # Preserve the exact source bytes pinned by the system Film registry.
 packages/infrastructure/src/capabilities/builtin/**/*.ts
+# Written by the motion library with one sound or value row per line.
+packages/infrastructure/assets/motions/**/*.json

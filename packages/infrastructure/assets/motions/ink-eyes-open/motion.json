@@ -1,0 +1,231 @@
+{
+  "version": 1,
+  "title": "墨の点睛",
+  "feeling": "目が合って、息が止まる瞬間",
+  "style": "墨の御朱印帳",
+  "motion": "筆が道と森を描き、朱がにじみ、最後に目が入って現実の色が広がる",
+  "sound": "筆、足音、風、そして目が入る前の無音",
+  "format": "portrait",
+  "seconds": 16,
+  "pictures": [
+    {"name":"first","source":"drawing","photo":0,"prompt":"Paint it as a purely monochrome sumi ink painting on warm off-white washi, no colour except where named here. Build it from clearly visible brush strokes: long loaded black strokes with dry-brush breaks for trunks and pillars, clustered dabs of middle and dark ink for foliage, broad horizontal strokes for ground, pale grey washes behind. Leave generous bare paper where light falls. One accent only: vermilion and warm orange on leaves, lanterns or painted wood. Show the path that leads upward or away, with no living creature."},
+    {"name":"second","source":"drawing","photo":1,"prompt":"Paint it as a purely monochrome sumi ink painting on warm off-white washi, no colour except where named here. Build it from clearly visible brush strokes: long loaded black strokes with dry-brush breaks for trunks and pillars, clustered dabs of middle and dark ink for foliage, broad horizontal strokes for ground, pale grey washes behind. Leave generous bare paper where light falls. Black ink only. The creature or figure stands exactly where it stands in the photograph, same pose and size, looking at the viewer. Its two eyes are solid glossy black."},
+    {"name":"real","source":"photo","photo":1,"prompt":null}
+  ],
+  "params": [
+    {"name":"firstStroke","kind":"cue","picture":null,"meaning":"The first brush stroke touches the paper.","values":[[0.45]]},
+    {"name":"firstWash","kind":"cue","picture":null,"meaning":"Pale wash begins under the strokes.","values":[[0.75]]},
+    {"name":"firstWashEnd","kind":"cue","picture":null,"meaning":"Pale wash has covered the sheet.","values":[[2.3]]},
+    {"name":"firstFill","kind":"cue","picture":null,"meaning":"Small strokes begin to fill the drawing.","values":[[1.35]]},
+    {"name":"firstFillEnd","kind":"cue","picture":null,"meaning":"The first drawing is complete.","values":[[3]]},
+    {"name":"leaves","kind":"cue","picture":null,"meaning":"Leaves begin to fall.","values":[[1.9]]},
+    {"name":"colour","kind":"cue","picture":null,"meaning":"The accent colour starts to seep in.","values":[[2.15]]},
+    {"name":"colourEnd","kind":"cue","picture":null,"meaning":"The accent colour has spread.","values":[[3.7]]},
+    {"name":"steps","kind":"cue","picture":null,"meaning":"First of three footsteps; the others follow after 0.485 s each.","values":[[3.35]]},
+    {"name":"white","kind":"cue","picture":null,"meaning":"White light starts to swallow the first picture.","values":[[4.25]]},
+    {"name":"second","kind":"cue","picture":null,"meaning":"Only light is left; the second sheet begins.","values":[[5]]},
+    {"name":"secondWash","kind":"cue","picture":null,"meaning":"Pale wash of the second drawing begins.","values":[[5.25]]},
+    {"name":"secondStroke","kind":"cue","picture":null,"meaning":"First strokes of the second drawing.","values":[[5.5]]},
+    {"name":"secondWashEnd","kind":"cue","picture":null,"meaning":"Second wash is done.","values":[[6.7]]},
+    {"name":"secondFill","kind":"cue","picture":null,"meaning":"Small strokes begin around the subject.","values":[[6.2]]},
+    {"name":"paintSubject","kind":"cue","picture":null,"meaning":"The subject itself begins to be painted.","values":[[8.3]]},
+    {"name":"paintSubjectEnd","kind":"cue","picture":null,"meaning":"The subject is painted, except its eyes.","values":[[9.7]]},
+    {"name":"closeIn","kind":"cue","picture":null,"meaning":"The view starts moving closer.","values":[[8.3]]},
+    {"name":"closeInEnd","kind":"cue","picture":null,"meaning":"The view has arrived.","values":[[10.2]]},
+    {"name":"still","kind":"cue","picture":null,"meaning":"The wind dies down.","values":[[9.8]]},
+    {"name":"openOne","kind":"cue","picture":null,"meaning":"The first eye is dotted in after a silence.","values":[[10.42]]},
+    {"name":"openTwo","kind":"cue","picture":null,"meaning":"The second eye.","values":[[10.82]]},
+    {"name":"breath","kind":"cue","picture":null,"meaning":"It breathes in and its ears move.","values":[[11.05]]},
+    {"name":"reality","kind":"cue","picture":null,"meaning":"Real colour starts to spread from the eyes.","values":[[11.55]]},
+    {"name":"openOut","kind":"cue","picture":null,"meaning":"The view opens again.","values":[[12.1]]},
+    {"name":"realityEnd","kind":"cue","picture":null,"meaning":"The photo is complete.","values":[[13.9]]},
+    {"name":"openOutEnd","kind":"cue","picture":null,"meaning":"The whole photo is in view and stays still.","values":[[14.1]]},
+    {"name":"paperOne","kind":"color","picture":null,"meaning":"Paper of the first sheet.","values":[[0.955,0.938,0.905]]},
+    {"name":"paperTwo","kind":"color","picture":null,"meaning":"Paper of the second sheet.","values":[[0.945,0.895,0.825]]},
+    {"name":"climbTo","kind":"point","picture":"first","meaning":"Where the path leads; the view moves toward it.","values":[[540,760]]},
+    {
+      "name": "path",
+      "kind": "areas",
+      "picture": "first",
+      "meaning": "The path or stairs, painted from the near end upward.",
+      "values": [[470,770,600,770,640,860,760,1090,880,1300,950,1440,480,1440]]
+    },
+    {
+      "name": "leavesOne",
+      "kind": "areas",
+      "picture": "first",
+      "meaning": "Foliage or anything else the wind can move.",
+      "values": [[0,0,780,0,700,560,300,640,0,700],[760,560,1080,480,1080,1250,900,1200,740,820]]
+    },
+    {"name":"leavesFrom","kind":"point","picture":"first","meaning":"Upper left corner of the area leaves fall from.","values":[[120,60]]},
+    {
+      "name": "trunksOne",
+      "kind": "paths",
+      "picture": "first",
+      "meaning": "Four to six boldest lines of the drawing (trunks, pillars, edges of the path), in the order a painter would lay them.",
+      "values": [
+        [50,0,0.42,625,-10,745,110,850,270,935,470,1010,640,1075,800],
+        [24,0.5,0.28,930,300,760,268,600,305,430,330,240,330],
+        [40,0.75,0.3,448,720,440,900,428,1150,420,1450],
+        [36,0.97,0.3,600,765,700,980,820,1200,960,1450],
+        [40,0.7,0.2,905,-10,960,130,1085,230]
+      ]
+    },
+    {
+      "name": "colourFrom",
+      "kind": "points",
+      "picture": "first",
+      "meaning": "Where the accent colour is, strongest place first; third value delays a drop (0..1).",
+      "values": [[238,202],[454,317,0.1],[540,547,0.25],[216,893,0.5],[140,1368,0.7],[810,1152,0.8]]
+    },
+    {"name":"lightFrom","kind":"points","picture":null,"meaning":"Where the white light grows from.","values":[[594,749],[108,144,0.35],[972,1368,0.35]]},
+    {
+      "name": "subject",
+      "kind": "areas",
+      "picture": "second",
+      "meaning": "Exact outline of the animal, person or figure that looks at us.",
+      "values": [
+        [368,462,402,474,430,508,452,500,480,508,505,485,538,474,532,502,502,532,489,540,492,556,560,540,650,530,705,540,755,585,780,630,775,665,750,692,784,775,790,905,762,905,748,785,716,725,704,800,694,920,680,950,645,945,688,800,668,708,592,710,624,830,650,925,612,930,576,820,556,714,518,728,474,830,450,915,410,915,456,790,466,720,436,680,421,610,408,592,412,548,380,522]
+      ]
+    },
+    {
+      "name": "leavesTwo",
+      "kind": "areas",
+      "picture": "second",
+      "meaning": "Foliage above and around the subject, not the subject itself.",
+      "values": [[0,0,1080,0,1080,420,0,480]]
+    },
+    {
+      "name": "trunksTwo",
+      "kind": "paths",
+      "picture": "second",
+      "meaning": "Four to six boldest lines around the subject. They must not cross it.",
+      "values": [
+        [26,0,0.42,345,120,280,220,232,330,222,470,250,590,268,680,255,800],
+        [24,0.35,0.32,340,-10,330,140,372,260,392,400,388,560],
+        [27,0.6,0.32,455,-10,452,120,490,260,508,400,512,500],
+        [30,0.8,0.22,1090,130,960,100,850,30,800,-10],
+        [20,0.95,0.26,900,720,905,560,915,400,960,300,1040,220],
+        [34,1.8,0.24,-10,1300,180,1370,420,1450]
+      ]
+    },
+    {"name":"eyeOne","kind":"point","picture":"second","meaning":"Centre of the first eye. Be exact to a few pixels.","values":[[424,544]]},
+    {"name":"eyeTwo","kind":"point","picture":"second","meaning":"Centre of the second eye. For a profile, repeat the visible eye.","values":[[481.5,547.5]]},
+    {"name":"eyeRadius","kind":"number","picture":"second","meaning":"Radius of one eye in pixels.","values":[[11]]},
+    {"name":"colourFromEyes","kind":"points","picture":"second","meaning":"Real colour starts here: the eyes.","values":[[423,543],[482,547]]},
+    {"name":"earOneRoot","kind":"point","picture":"second","meaning":"Base of the first ear.","values":[[428,522]]},
+    {"name":"earOneTip","kind":"point","picture":"second","meaning":"Tip of the first ear.","values":[[376,472]]},
+    {"name":"earTwoRoot","kind":"point","picture":"second","meaning":"Base of the second ear.","values":[[482,516]]},
+    {"name":"earTwoTip","kind":"point","picture":"second","meaning":"Tip of the second ear.","values":[[530,480]]},
+    {"name":"earReach","kind":"number","picture":"second","meaning":"Width of an ear in pixels; 1 when nothing should twitch.","values":[[24]]},
+    {"name":"chest","kind":"point","picture":"second","meaning":"Centre of the body that breathes.","values":[[620,640]]},
+    {"name":"chestSize","kind":"point","picture":"second","meaning":"Half width and half height of that body.","values":[[150,95]]},
+    {"name":"closeTo","kind":"point","picture":"second","meaning":"Centre of the close view: face and shoulders.","values":[[470,590]]},
+    {
+      "name": "closeZoom",
+      "kind": "number",
+      "picture": "second",
+      "meaning": "How close the view goes: the face should fill about a quarter of the width.",
+      "values": [[2.35]]
+    }
+  ],
+  "maps": [
+    {
+      "name": "washOne",
+      "kind": "strokes",
+      "picture": "first",
+      "seed": 3,
+      "brush": null,
+      "groups": [
+        {"area":null,"outside":false,"radius":70,"length":620,"spacing":84,"seconds":0.45,"jitter":0.12,"dry":0.2,"order":"up","point":null,"angle":-10,"from":"firstWash","to":"firstWashEnd"}
+      ],
+      "drops": null,
+      "hold": null,
+      "rough": null,
+      "rows": null,
+      "radius": null,
+      "loops": null
+    },
+    {
+      "name": "brushOne",
+      "kind": "strokes",
+      "picture": "first",
+      "seed": 11,
+      "brush": [{"paths":"trunksOne","from":"firstStroke","dry":0.45}],
+      "groups": [
+        {"area":"path","outside":false,"radius":21,"length":230,"spacing":26,"seconds":0.13,"jitter":0.03,"dry":0.5,"order":"up","point":null,"angle":null,"from":"firstFill","to":"firstFillEnd"},
+        {"area":"leavesOne","outside":false,"radius":27,"length":95,"spacing":31,"seconds":0.1,"jitter":0.5,"dry":0.5,"order":"center","point":null,"angle":null,"from":"firstFill","to":"firstFillEnd"},
+        {"area":"path","outside":true,"radius":27,"length":110,"spacing":31,"seconds":0.11,"jitter":0.4,"dry":0.5,"order":"up","point":null,"angle":null,"from":"firstFill","to":"firstFillEnd"}
+      ],
+      "drops": null,
+      "hold": null,
+      "rough": null,
+      "rows": null,
+      "radius": null,
+      "loops": null
+    },
+    {"name":"colourOne","kind":"wash","picture":"first","seed":5,"brush":null,"groups":null,"drops":"colourFrom","hold":1.5,"rough":0.8,"rows":null,"radius":null,"loops":null},
+    {"name":"light","kind":"wash","picture":null,"seed":9,"brush":null,"groups":null,"drops":"lightFrom","hold":0,"rough":0.6,"rows":null,"radius":null,"loops":null},
+    {
+      "name": "washTwo",
+      "kind": "strokes",
+      "picture": "second",
+      "seed": 5,
+      "brush": null,
+      "groups": [
+        {"area":"subject","outside":true,"radius":72,"length":700,"spacing":88,"seconds":0.45,"jitter":0.12,"dry":0.2,"order":"down","point":null,"angle":3,"from":"secondWash","to":"secondWashEnd"},
+        {"area":"subject","outside":false,"radius":40,"length":200,"spacing":50,"seconds":0.25,"jitter":0.4,"dry":0.5,"order":"left","point":null,"angle":null,"from":"secondFill","to":"paintSubject"}
+      ],
+      "drops": null,
+      "hold": null,
+      "rough": null,
+      "rows": null,
+      "radius": null,
+      "loops": null
+    },
+    {
+      "name": "brushTwo",
+      "kind": "strokes",
+      "picture": "second",
+      "seed": 21,
+      "brush": [{"paths":"trunksTwo","from":"secondStroke","dry":0.45}],
+      "groups": [
+        {"area":"subject","outside":true,"radius":30,"length":200,"spacing":33,"seconds":0.14,"jitter":0.35,"dry":0.5,"order":"down","point":null,"angle":null,"from":"secondFill","to":"paintSubject"},
+        {"area":"subject","outside":false,"radius":15,"length":120,"spacing":17,"seconds":0.13,"jitter":0.08,"dry":0.5,"order":"left","point":null,"angle":null,"from":"paintSubject","to":"paintSubjectEnd"}
+      ],
+      "drops": null,
+      "hold": null,
+      "rough": null,
+      "rows": null,
+      "radius": null,
+      "loops": null
+    },
+    {"name":"colourTwo","kind":"wash","picture":"second","seed":5,"brush":null,"groups":null,"drops":"colourFromEyes","hold":2.2,"rough":0.8,"rows":null,"radius":null,"loops":null}
+  ],
+  "common": "",
+  "passes": [{"name":"one","from":null,"to":"second","glsl":""},{"name":"two","from":"second","to":null,"glsl":""},{"name":"film","from":null,"to":null,"glsl":""}],
+  "sounds": [
+    {"voice":"noise","at":"firstStroke","offset":-0.45,"seconds":5.2,"gain":0.012,"pan":0,"panTo":0,"pitch":300,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0,"shape":"steady","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"brush","at":"firstStroke","offset":0,"seconds":0.5,"gain":0.34,"pan":0,"panTo":0,"pitch":0,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.12,"shape":"hit","each":"trunksOne","repeat":1,"over":0,"scatter":0},
+    {"voice":"brush","at":"firstFill","offset":0.15,"seconds":0.15,"gain":0.15,"pan":-0.7,"panTo":0.7,"pitch":2100,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.12,"shape":"hit","each":null,"repeat":24,"over":1.45,"scatter":0.4},
+    {"voice":"pluck","at":"colour","offset":0,"seconds":2.2,"gain":0.16,"pan":-0.3,"panTo":0.1,"pitch":0,"pitchTo":0,"notes":[62,69,74],"attack":0.004,"rough":0,"rate":90,"echo":0.4,"shape":"hit","each":null,"repeat":3,"over":0.8,"scatter":0},
+    {"voice":"wind","at":"leaves","offset":0,"seconds":3.1,"gain":0.16,"pan":0,"panTo":0,"pitch":0,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.2,"shape":"steady","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"step","at":"steps","offset":0.05,"seconds":0.5,"gain":0.46,"pan":0,"panTo":0,"pitch":0,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.2,"shape":"hit","each":null,"repeat":3,"over":0.97,"scatter":0},
+    {"voice":"noise","at":"white","offset":-0.1,"seconds":1.1,"gain":0.1,"pan":0,"panTo":0,"pitch":900,"pitchTo":3200,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.7,"shape":"swell","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"brush","at":"secondStroke","offset":0,"seconds":0.5,"gain":0.32,"pan":0,"panTo":0,"pitch":1450,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.12,"shape":"hit","each":"trunksTwo","repeat":1,"over":0,"scatter":0},
+    {"voice":"brush","at":"secondFill","offset":0,"seconds":0.18,"gain":0.14,"pan":-0.7,"panTo":0.7,"pitch":1900,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.12,"shape":"hit","each":null,"repeat":26,"over":2.1,"scatter":0.4},
+    {"voice":"brush","at":"paintSubject","offset":0,"seconds":0.15,"gain":0.09,"pan":0.4,"panTo":-0.2,"pitch":2300,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.12,"shape":"hit","each":null,"repeat":9,"over":1.35,"scatter":0},
+    {"voice":"wind","at":"secondWash","offset":0,"seconds":4.95,"gain":0.12,"pan":0,"panTo":0,"pitch":0,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.2,"shape":"steady","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"drop","at":"openOne","offset":0.02,"seconds":0.5,"gain":0.26,"pan":-0.12,"panTo":-0.12,"pitch":330,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.8,"shape":"hit","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"tone","at":"openOne","offset":0.02,"seconds":0.5,"gain":0.11,"pan":0,"panTo":0,"pitch":82,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.4,"shape":"hit","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"drop","at":"openTwo","offset":0.02,"seconds":0.5,"gain":0.3,"pan":0.12,"panTo":0.12,"pitch":300,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.8,"shape":"hit","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"tone","at":"openTwo","offset":0.02,"seconds":1.4,"gain":0.17,"pan":0,"panTo":0,"pitch":73,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.6,"shape":"hit","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"noise","at":"breath","offset":0.08,"seconds":0.13,"gain":0.1,"pan":0,"panTo":0,"pitch":1100,"pitchTo":0,"notes":[],"attack":0.004,"rough":0.9,"rate":40,"echo":0.2,"shape":"swell","each":null,"repeat":2,"over":0.17,"scatter":0},
+    {"voice":"noise","at":"breath","offset":0,"seconds":0.55,"gain":0.26,"pan":0,"panTo":0,"pitch":1500,"pitchTo":2300,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.12,"shape":"swell","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"noise","at":"breath","offset":0.67,"seconds":0.85,"gain":0.21,"pan":0,"panTo":0,"pitch":1100,"pitchTo":620,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.12,"shape":"fade","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"tone","at":"reality","offset":0.35,"seconds":4.6,"gain":0.045,"pan":-0.4,"panTo":0.4,"pitch":0,"pitchTo":0,"notes":[50,57,62,66,69],"attack":0.9,"rough":0,"rate":90,"echo":0.7,"shape":"hit","each":null,"repeat":5,"over":0.8,"scatter":0},
+    {"voice":"wind","at":"reality","offset":0.15,"seconds":4.3,"gain":0.17,"pan":0,"panTo":0,"pitch":0,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.2,"shape":"steady","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"bird","at":"openOut","offset":0.2,"seconds":0.5,"gain":0.055,"pan":-0.6,"panTo":0.7,"pitch":0,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.9,"shape":"hit","each":null,"repeat":5,"over":2.4,"scatter":0.3}
+  ],
+  "howToPlace": "Fits a place you climb or walk through, followed by someone or something that looks straight at you: an animal, a statue, a doll, a friend.\n\n1. Photo 1 is the way there. Photo 2 is the one who looks back; both eyes, or at least one, must be visible.\n2. Find the eyes on the drawing first. Everything else follows from them.\n3. Outline the subject closely. Strokes around it stop at that line, and it is painted last.\n4. Keep about half a second of silence before the first eye. Nothing else may sound there.\n5. If the subject has no ears that could move, set earReach to 1."
+}

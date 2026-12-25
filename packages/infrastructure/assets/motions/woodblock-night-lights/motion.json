@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "title": "一版ずつ灯る夜",
+  "feeling": "灯った夜の静かな高揚",
+  "style": "浮世絵(四色の木版)",
+  "motion": "金・朱・緑・藍を一版ずつ刷り、灯りが下から順にともり、波紋の中から写真が現れる",
+  "sound": "版を置く音、ばれん、灯りの音、水滴",
+  "format": "portrait",
+  "seconds": 15.5,
+  "pictures": [
+    {"name":"night","source":"drawing","photo":0,"prompt":"A flat Japanese ukiyo-e woodblock print in exactly four inks: warm gold for everything lit, vermilion red for leaves or lanterns, very dark green for shrubs and land in shadow, and deep indigo for night sky and water. Pure flat areas with crisp carved edges, fine gold carved lines, no gradients, no outlines in black, no texture, no moon."},
+    {"name":"real","source":"photo","photo":0,"prompt":null}
+  ],
+  "params": [
+    {"name":"gold","kind":"cue","picture":null,"meaning":"The gold block is pressed.","values":[[0.7]]},
+    {"name":"goldEnd","kind":"cue","picture":null,"meaning":"Gold is printed.","values":[[1.75]]},
+    {"name":"red","kind":"cue","picture":null,"meaning":"The red block.","values":[[2]]},
+    {"name":"redEnd","kind":"cue","picture":null,"meaning":"Red is printed.","values":[[2.85]]},
+    {"name":"green","kind":"cue","picture":null,"meaning":"The dark green block.","values":[[3.08]]},
+    {"name":"greenEnd","kind":"cue","picture":null,"meaning":"Green is printed.","values":[[3.75]]},
+    {"name":"night","kind":"cue","picture":null,"meaning":"Night itself is printed last.","values":[[4]]},
+    {"name":"nightEnd","kind":"cue","picture":null,"meaning":"The print is finished and we dive into it.","values":[[5.35]]},
+    {"name":"lights","kind":"cue","picture":null,"meaning":"The first light comes on; one storey every 0.27 s.","values":[[6.3]]},
+    {"name":"look","kind":"cue","picture":null,"meaning":"The view leans down to the water.","values":[[7.9]]},
+    {"name":"landOne","kind":"cue","picture":null,"meaning":"The first leaf touches the water.","values":[[9.15]]},
+    {"name":"moonRise","kind":"cue","picture":null,"meaning":"The moon appears in the water.","values":[[9.6]]},
+    {"name":"landTwo","kind":"cue","picture":null,"meaning":"The second leaf touches the water.","values":[[11.35]]},
+    {"name":"real","kind":"cue","picture":null,"meaning":"The ring opens into the photo.","values":[[11.45]]},
+    {"name":"realEnd","kind":"cue","picture":null,"meaning":"The photo is complete and stays still.","values":[[13.3]]},
+    {"name":"paper","kind":"color","picture":null,"meaning":"Colour of the washi.","values":[[0.945,0.885,0.765]]},
+    {"name":"waterline","kind":"number","picture":"night","meaning":"Height (y) where things meet their reflection. Without water, 1440.","values":[[780]]},
+    {
+      "name": "water",
+      "kind": "areas",
+      "picture": "night",
+      "meaning": "The water surface, along the bank. Empty when there is none.",
+      "values": [[0,835,60,812,330,815,460,800,640,800,690,890,730,922,830,942,880,988,1000,1012,1080,1045,1080,1440,0,1440]]
+    },
+    {
+      "name": "tower",
+      "kind": "areas",
+      "picture": "night",
+      "meaning": "A narrow upright building, seen from the front, that lights up storey by storey in level steps. Only the real one, not its reflection. Empty for a wide or slanted building: the steps would show as hard edges.",
+      "values": [[355,250,480,250,486,70,516,70,522,250,640,250,640,700,355,700]]
+    },
+    {
+      "name": "storeys",
+      "kind": "points",
+      "picture": "night",
+      "meaning": "Middle of each storey or lit row, in lighting order.",
+      "values": [[500,660],[500,586],[500,511],[500,431],[500,338],[500,200]]
+    },
+    {"name":"lanterns","kind":"points","picture":"night","meaning":"The real light sources. Light spreads from them.","values":[[305,770],[640,752]]},
+    {"name":"branch","kind":"areas","picture":"night","meaning":"Near branches or banners that sway.","values":[[0,0,780,0,560,130,300,230,0,370]]},
+    {
+      "name": "leaves",
+      "kind": "points",
+      "picture": "night",
+      "meaning": "Where leaves (or petals) let go. The first two land on dropOne and dropTwo. Third value: seconds after the lights.",
+      "values": [[300,170],[395,120],[90,300,0.8],[210,240,1.6],[480,60,2],[30,330,2.5],[620,30,2.7],[150,260,3.6],[540,50,4.1],[340,140,0.4]]
+    },
+    {"name":"dropOne","kind":"point","picture":"night","meaning":"A calm place on the water.","values":[[585,1235]]},
+    {
+      "name": "dropTwo",
+      "kind": "point",
+      "picture": "night",
+      "meaning": "A place on the water inside the main reflection. The photo opens from here.",
+      "values": [[470,1090]]
+    },
+    {"name":"moon","kind":"point","picture":"night","meaning":"Empty dark water for the moon reflection.","values":[[660,1318]]},
+    {"name":"moonSize","kind":"number","picture":"night","meaning":"Moon radius; 0 for no moon.","values":[[37]]},
+    {"name":"lookAt","kind":"point","picture":"night","meaning":"Where the view leans: the most beautiful part of the reflection.","values":[[530,1050]]}
+  ],
+  "maps": [
+    {"name":"padOne","kind":"rub","picture":null,"seed":3,"brush":null,"groups":null,"drops":null,"hold":null,"rough":null,"rows":5,"radius":96,"loops":24},
+    {"name":"padTwo","kind":"rub","picture":null,"seed":8,"brush":null,"groups":null,"drops":null,"hold":null,"rough":null,"rows":6,"radius":88,"loops":30}
+  ],
+  "common": "",
+  "passes": [{"name":"film","from":null,"to":null,"glsl":""}],
+  "sounds": [
+    {"voice":"noise","at":"gold","offset":-0.7,"seconds":0.55,"gain":0.16,"pan":0,"panTo":0,"pitch":2600,"pitchTo":0,"notes":[],"attack":0.004,"rough":0.6,"rate":60,"echo":0.2,"shape":"swell","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"press","at":"gold","offset":-0.12,"seconds":0.5,"gain":0.42,"pan":0,"panTo":0,"pitch":0,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.25,"shape":"hit","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"rub","at":"gold","offset":0,"seconds":1.05,"gain":0.26,"pan":0,"panTo":0,"pitch":0,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.12,"shape":"hit","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"press","at":"red","offset":-0.12,"seconds":0.5,"gain":0.42,"pan":0,"panTo":0,"pitch":0,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.25,"shape":"hit","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"rub","at":"red","offset":0,"seconds":0.85,"gain":0.27,"pan":0,"panTo":0,"pitch":0,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.12,"shape":"hit","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"press","at":"green","offset":-0.12,"seconds":0.5,"gain":0.42,"pan":0,"panTo":0,"pitch":0,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.25,"shape":"hit","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"rub","at":"green","offset":0,"seconds":0.67,"gain":0.28,"pan":0,"panTo":0,"pitch":0,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.12,"shape":"hit","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"press","at":"night","offset":-0.12,"seconds":0.5,"gain":0.42,"pan":0,"panTo":0,"pitch":0,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.25,"shape":"hit","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"rub","at":"night","offset":0,"seconds":1.35,"gain":0.34,"pan":0,"panTo":0,"pitch":0,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.12,"shape":"hit","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"tone","at":"nightEnd","offset":0,"seconds":2.6,"gain":0.15,"pan":0,"panTo":0,"pitch":65,"pitchTo":0,"notes":[],"attack":0.25,"rough":0,"rate":90,"echo":0.7,"shape":"hit","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"pluck","at":"lights","offset":0,"seconds":2.2,"gain":0.3,"pan":-0.3,"panTo":0.2,"pitch":0,"pitchTo":0,"notes":[62,67,69,74,79,81],"attack":0.004,"rough":0,"rate":90,"echo":0.6,"shape":"hit","each":null,"repeat":6,"over":1.35,"scatter":0},
+    {"voice":"glass","at":"lights","offset":0,"seconds":1.6,"gain":0.07,"pan":0,"panTo":0,"pitch":0,"pitchTo":0,"notes":[74,79,81,86,91,93],"attack":0.004,"rough":0,"rate":90,"echo":0.8,"shape":"hit","each":null,"repeat":6,"over":1.35,"scatter":0},
+    {"voice":"water","at":"lights","offset":-0.4,"seconds":9.5,"gain":0.09,"pan":0,"panTo":0,"pitch":520,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.35,"shape":"steady","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"drop","at":"lights","offset":0.6,"seconds":0.5,"gain":0.07,"pan":-0.7,"panTo":0.7,"pitch":950,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.8,"shape":"hit","each":null,"repeat":9,"over":7.4,"scatter":0.4},
+    {"voice":"wind","at":"look","offset":-0.9,"seconds":5,"gain":0.07,"pan":0,"panTo":0,"pitch":0,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.2,"shape":"swell","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"drop","at":"landOne","offset":0,"seconds":0.5,"gain":0.24,"pan":0.1,"panTo":0.1,"pitch":640,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.8,"shape":"hit","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"glass","at":"moonRise","offset":0.05,"seconds":2.6,"gain":0.075,"pan":0,"panTo":0,"pitch":0,"pitchTo":0,"notes":[74],"attack":0.05,"rough":0,"rate":90,"echo":0.9,"shape":"hit","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"drop","at":"landTwo","offset":0,"seconds":0.5,"gain":0.38,"pan":-0.1,"panTo":-0.1,"pitch":420,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.8,"shape":"hit","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"tone","at":"landTwo","offset":0,"seconds":2,"gain":0.12,"pan":0,"panTo":0,"pitch":98,"pitchTo":0,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.8,"shape":"hit","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"noise","at":"real","offset":0,"seconds":1.9,"gain":0.22,"pan":0,"panTo":0,"pitch":500,"pitchTo":1500,"notes":[],"attack":0.004,"rough":0,"rate":90,"echo":0.8,"shape":"fade","each":null,"repeat":1,"over":0,"scatter":0},
+    {"voice":"bell","at":"real","offset":1.45,"seconds":4,"gain":0.17,"pan":0.2,"panTo":0.2,"pitch":128,"pitchTo":0,"notes":[],"attack":0.008,"rough":0,"rate":90,"echo":0.9,"shape":"hit","each":null,"repeat":1,"over":0,"scatter":0}
+  ],
+  "howToPlace": "Fits a night or dusk with artificial light, best with a building and still water.\n\n1. One photo is enough. It must have clear lit and dark parts.\n2. Trace the bank for `water` and set `waterline` where the building meets its reflection.\n3. List `storeys` from the first light to the last; the plucked notes rise with them. `tower` is only for a narrow upright building seen from the front. For a street, a facade or anything slanted leave it empty and put its lamps, spread over the picture, in `lanterns`. There is always at least one lantern.\n4. Put `dropTwo` inside the reflection. The photo opens from that ring.\n5. Without water, leave `water` empty, set `waterline` to the picture height and `moonSize` to 0. The leaves then land on the ground."
+}
