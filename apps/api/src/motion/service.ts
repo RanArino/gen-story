@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import type { ApplicationDependencies } from "@gen-story/application";
 import {
   applyPlacement,
+  eachPose,
   endsOnRealPhoto,
   isMotionPieceBusy,
   isRepeatable,
@@ -15,9 +16,11 @@ import {
   REPEATABLE_PICTURES,
   sceneMotion,
   scenePlacementProblems,
+  missingImages,
   newPersonFilm,
   PERSON_FILM_LIMITS,
   type FaceChoice,
+  type ImageCount,
   type Motion,
   type MotionAdjust,
   type MotionFilmSettings,
@@ -36,6 +39,10 @@ import {
   photosNeeded,
   renderMotionClip,
   renderMotionStills,
+  renderPersonClip,
+  renderPersonStills,
+  type CharacterLibrary,
+  type SavedCharacter,
   type MotionLibrary,
   type MotionShot,
   type SavedMotion,
@@ -43,10 +50,12 @@ import {
 import type {
   MotionPieceDto,
   MotionStudioDto,
+  SavedCharacterDto,
   SavedMotionDto,
 } from "@gen-story/shared";
 import type { MotionAgent } from "./agent";
-import { PersonMaker } from "./person-maker";
+import { makePersonFilm } from "./person-maker";
+import { PersonRun, workOf, type PersonRenderer } from "./person-run";
 import {
   difference,
   drawingSheet,
@@ -86,12 +95,17 @@ import {
 export type DrawImage = (
   prompt: string,
   images: Uint8Array[],
-  format: Motion["format"],
+  size: { width: number; height: number },
 ) => Promise<Uint8Array>;
+const DRAWING_SIZE = {
+  portrait: { width: 1152, height: 1536 },
+  landscape: { width: 1536, height: 1152 },
+};
 export type MotionRenderer = {
   stills: typeof renderMotionStills;
   clip: typeof renderMotionClip;
   join: typeof joinMotionClips;
+  person: Omit<PersonRenderer, "join">;
 };
 type Deps = Pick<
   ApplicationDependencies,
@@ -196,12 +210,12 @@ export class MotionService {
   private readonly runs = new Map<string, Run>();
   /** Rendering uses the whole GPU, so films are rendered one after another. */
   private rendering: Promise<unknown> = Promise.resolve();
-  private readonly person: PersonMaker;
 
   constructor(
     private readonly deps: Deps,
     readonly repository: SqliteMotionPieceRepository,
     readonly library: MotionLibrary,
+    readonly characters: CharacterLibrary,
     private readonly agent: MotionAgent,
     private readonly draw: DrawImage,
     /** False when the runtime chosen in Settings cannot make motion. */
@@ -210,22 +224,22 @@ export class MotionService {
       stills: renderMotionStills,
       clip: renderMotionClip,
       join: joinMotionClips,
+      person: { stills: renderPersonStills, clip: renderPersonClip },
     },
-  ) {
-    this.person = new PersonMaker({
-      agent,
-      photos: (piece) => this.photos(piece),
-    });
-  }
+  ) {}
 
   // ---- What the screen shows
 
   async studio(projectId: string): Promise<MotionStudioDto> {
-    const [pieces, motions] = await Promise.all([
+    const [pieces, motions, characters] = await Promise.all([
       Promise.all(this.repository.list(projectId).map((p) => this.pieceDto(p))),
       this.library.list(),
+      this.characters.list(),
     ]);
-    return { ready: this.ready(), pieces, motions: motions.map(savedDto) };
+    return {
+      ...{ ready: this.ready(), pieces, motions: motions.map(savedDto) },
+      characters: characters.map(characterDto),
+    };
   }
 
   async pieceDto(piece: MotionPiece): Promise<MotionPieceDto> {
@@ -270,6 +284,7 @@ export class MotionService {
                     await this.existingDrawings(
                       piece.projectId,
                       piece.photoIds[p.photo]!,
+                      piece.mode === "person",
                     )
                   ).map(({ id, imageUrl }) => ({ id, imageUrl }))
                 : [],
@@ -303,9 +318,13 @@ export class MotionService {
 
   /**
    * Pictures already made from this photo; using one costs no new image. An illustration of
-   * another shape is left out: it shows another crop, so it could not become the photo.
+   * another shape is left out where it has to become the photo, because it shows another crop.
    */
-  private async existingDrawings(projectId: string, photoId: string) {
+  private async existingDrawings(
+    projectId: string,
+    photoId: string,
+    anyShape: boolean,
+  ) {
     const found: { id: string; imageUrl: string; storageKey: string }[] = [];
     for (const piece of this.repository.list(projectId))
       for (const picture of piece.plan?.pictures ?? []) {
@@ -348,7 +367,7 @@ export class MotionService {
             const body = await this.deps.objectStorage.getObject(
               image.storageKey,
             );
-            if (body && (await sameShape(body, upright)))
+            if (body && (anyShape || (await sameShape(body, upright))))
               found.push({
                 id: image.id,
                 imageUrl: `/files/${image.storageKey}`,
@@ -398,10 +417,15 @@ export class MotionService {
   /** A film with an invented person. It begins with the story, in words. */
   async createWithPerson(
     projectId: string,
-    input: { photoIds: string[]; line: string; expression: FaceChoice },
+    input: {
+      photoIds: string[];
+      line: string;
+      expression: FaceChoice;
+      character: string | null;
+    },
   ): Promise<MotionPieceDto> {
     this.assertReady();
-    const { photoIds } = input;
+    const { photoIds, character } = input;
     if (new Set(photoIds).size !== photoIds.length)
       throw new MotionRequestError("Choose each photo once.");
     if (photoIds.length > PERSON_FILM_LIMITS.photos)
@@ -409,10 +433,12 @@ export class MotionService {
         `A film with a person takes up to ${PERSON_FILM_LIMITS.photos} photos.`,
       );
     await this.photos({ projectId, photoIds });
+    if (character && !(await this.characters.get(character).catch(() => null)))
+      throw new MotionRequestError("The saved person is no longer available.");
     return this.begin({
       ...newPiece(projectId, input),
       mode: "person",
-      person: newPersonFilm(input.expression, null),
+      person: newPersonFilm(input.expression, character),
     });
   }
 
@@ -424,7 +450,8 @@ export class MotionService {
   ): Promise<MotionPieceDto> {
     this.assertReady();
     const piece = this.idle(projectId, id);
-    if (piece.state !== "planned" || !piece.plan || piece.person)
+    if (piece.person && piece.state !== "planned") return this.goOn(piece);
+    if (piece.state !== "planned" || !piece.plan)
       throw new MotionRequestError("There is no plan waiting for approval.");
     const drawings: Record<string, string> = {};
     for (const [name, imageId] of Object.entries(existing)) {
@@ -434,13 +461,62 @@ export class MotionService {
       const image =
         picture &&
         (
-          await this.existingDrawings(projectId, piece.photoIds[picture.photo]!)
+          await this.existingDrawings(
+            projectId,
+            piece.photoIds[picture.photo]!,
+            piece.mode === "person",
+          )
         ).find((i) => i.id === imageId);
       if (!image)
         throw new MotionRequestError("The chosen illustration is unavailable.");
       drawings[name] = image.storageKey;
     }
-    return this.begin({ ...piece, drawings, state: "drawing" });
+    return piece.person
+      ? this.goOn({ ...piece, drawings })
+      : this.begin({ ...piece, drawings, state: "drawing" });
+  }
+
+  /**
+   * The creator agrees to the story, to the person, or to a change that needs new images. Each
+   * time the number of images that may be made is what the button said.
+   */
+  private goOn(piece: MotionPiece): Promise<MotionPieceDto> {
+    const { pending } = piece.person!;
+    const changes =
+      (piece.state === "ready" || piece.state === "cast") && pending !== null;
+    if (piece.state !== "planned" && piece.state !== "cast" && !changes)
+      throw new MotionRequestError("There is nothing waiting for approval.");
+    const { cast, film } = missingImages(workOf(piece), piece.photoIds.length);
+    // A person is always shown before the first film is drawn with them.
+    const casting = cast.needed > 0 || (piece.state === "cast" && changes);
+    const both = piece.state === "ready";
+    return this.beginPerson(
+      { ...piece, request: pending?.request ?? null, error: null },
+      casting ? "casting" : "drawing",
+      (casting ? cast.max : 0) + (casting && !both ? 0 : film.max),
+    );
+  }
+  private beginPerson(
+    piece: MotionPiece,
+    state: MotionPiece["state"],
+    imagesAllowed: number,
+  ) {
+    return this.begin({
+      ...{ ...piece, state },
+      person: { ...piece.person!, imagesAllowed },
+    });
+  }
+
+  /** The prepared change is dropped; the film or the person stays as it is. */
+  async decline(projectId: string, id: string): Promise<void> {
+    const piece = this.idle(projectId, id);
+    if (!piece.person?.pending)
+      throw new MotionRequestError("There is no change waiting.");
+    this.repository.save({
+      ...{ ...piece, error: null },
+      person: { ...piece.person, pending: null },
+    });
+    await this.sweep(piece);
   }
 
   async retry(projectId: string, id: string): Promise<MotionPieceDto> {
@@ -448,6 +524,14 @@ export class MotionService {
     const piece = this.idle(projectId, id);
     if (piece.state !== "failed" || !piece.failedAt)
       throw new MotionRequestError("Only a stopped film can be continued.");
+    if (piece.person) {
+      const { cast, film } = imagesNext(piece);
+      return this.beginPerson(
+        { ...piece, failedAt: null, error: null },
+        piece.failedAt,
+        cast.max + film.max,
+      );
+    }
     return this.begin({
       ...piece,
       state: piece.failedAt,
@@ -463,13 +547,14 @@ export class MotionService {
   ): Promise<MotionPieceDto> {
     this.assertReady();
     const piece = this.idle(projectId, id);
-    if (piece.state === "planned" && piece.person)
-      return this.begin({
-        ...piece,
-        request: request.trim(),
-        state: "planning",
-        error: null,
-      });
+    if (piece.person) {
+      const asked = { ...piece, request: request.trim(), error: null };
+      if (piece.state === "cast")
+        return this.beginPerson(asked, "casting", REDRAWN_PERSON.max);
+      if (piece.state !== "planned" && piece.state !== "ready")
+        throw new MotionRequestError("This film cannot be changed now.");
+      return this.beginPerson(asked, "planning", 0);
+    }
     if (piece.state !== "ready" || !piece.motion)
       throw new MotionRequestError("Only a finished film can be changed.");
     return this.begin({
@@ -549,19 +634,17 @@ export class MotionService {
   async remove(projectId: string, id: string): Promise<void> {
     const piece = this.idle(projectId, id);
     this.repository.remove(id);
-    // Illustrations of scenes and drawings another film uses stay.
-    const shared = new Set(
-      this.repository.list(projectId).flatMap((p) => Object.values(p.drawings)),
-    );
-    const own = [
-      piece.videoKey,
-      piece.posterKey,
-      ...clipKeys(piece.scenes),
-      ...Object.values(piece.drawings),
-    ];
-    for (const key of own)
-      if (key?.startsWith(this.folder(piece)) && !shared.has(key))
-        await this.deps.objectStorage.deleteObject(key);
+    await this.sweep(piece);
+  }
+
+  /** Deletes files of a film that neither it nor another film of the project uses any more. */
+  private async sweep(earlier: MotionPiece, fresh: Iterable<string> = []) {
+    const used = JSON.stringify(this.repository.list(earlier.projectId));
+    const own = JSON.stringify(earlier)
+      .split('"')
+      .filter((text) => text.startsWith(this.folder(earlier)));
+    for (const key of new Set([...own, ...fresh]))
+      if (!used.includes(key)) await this.deps.objectStorage.deleteObject(key);
   }
 
   find(projectId: string, id: string): MotionPiece {
@@ -635,11 +718,12 @@ export class MotionService {
     };
     try {
       if (piece.person) {
-        await this.person.work(piece, {
-          signal,
-          save,
-          progress: (step, done = null) => (run.progress = { step, done }),
-        });
+        await makePersonFilm(
+          new PersonRun(this.personTools(), piece, {
+            ...{ signal, save, put },
+            progress: (step, done = null) => (run.progress = { step, done }),
+          }),
+        );
         return;
       }
       if (piece.state === "planning") {
@@ -751,10 +835,29 @@ export class MotionService {
         piece = { ...piece, state: "composing" };
       if (piece.state !== "ready") {
         this.repository.save(stopped(piece, text.slice(0, 2000)));
-        for (const key of fresh)
-          await this.deps.objectStorage.deleteObject(key).catch(() => {});
+        if (!piece.person)
+          for (const key of fresh)
+            await this.deps.objectStorage.deleteObject(key).catch(() => {});
       }
+    } finally {
+      // Its pictures are saved one by one, so what is still used is read from the film itself.
+      if (piece.person) await this.sweep(start, fresh).catch(() => {});
     }
+  }
+
+  private personTools() {
+    const { agent, draw, characters } = this;
+    return {
+      ...{ agent, draw, characters },
+      renderer: { ...this.renderer.person, join: this.renderer.join },
+      photos: (piece: MotionPiece) => this.photos(piece),
+      alone: <T>(work: () => Promise<T>) => this.alone(work),
+      read: async (key: string) => {
+        const body = await this.deps.objectStorage.getObject(key);
+        if (!body) throw new Error("A picture of this film is missing.");
+        return Buffer.from(body);
+      },
+    };
   }
 
   private alone<T>(work: () => Promise<T>): Promise<T> {
@@ -857,7 +960,7 @@ export class MotionService {
             await filmSized(await photoSheet(photo, format), format),
             ...(style ? [style] : []),
           ],
-          format,
+          DRAWING_SIZE[format],
         );
         const key = `${this.folder(piece)}${picture.name}-${Date.now()}.jpg`;
         await this.deps.objectStorage.putObject({
@@ -1539,12 +1642,43 @@ function newPiece(
   };
 }
 
+const NO_IMAGES: ImageCount = { needed: 0, max: 0 };
+/** Another person: the sheet and the poses. */
+const REDRAWN_PERSON: ImageCount = { needed: 2, max: 3 };
+/** What the next step of a film with a person will draw. */
+function imagesNext(piece: MotionPiece) {
+  const { story, pending } = piece.person!;
+  const none = { cast: NO_IMAGES, film: NO_IMAGES };
+  if (!story) return none;
+  const missing = missingImages(workOf(piece), piece.photoIds.length);
+  const at = piece.state === "failed" ? piece.failedAt : piece.state;
+  if (at === "planned") return missing;
+  if (at === "ready") return pending ? missing : none;
+  if (at === "casting" || (at === "cast" && pending))
+    return { ...none, cast: missing.cast };
+  return at === "cast" || at === "drawing"
+    ? { ...none, film: missing.film }
+    : none;
+}
+
 function personDto(piece: MotionPiece): MotionPieceDto["person"] {
   const { person } = piece;
   if (!person) return null;
-  const { expression, story, heardAs, talk } = person;
+  const { expression, character, story, heardAs, seenAs, talk } = person;
+  const { cast, pending } = person;
   return {
-    ...{ expression, heardAs, talk },
+    ...{ expression, character, heardAs, seenAs, talk },
+    pending: pending && { request: pending.request, reply: pending.reply },
+    images: { ...imagesNext(piece), redraw: REDRAWN_PERSON },
+    cast: cast && {
+      sheetUrl: `/files/${cast.sheetKey}`,
+      poses:
+        cast.poses &&
+        eachPose((name) => {
+          const { key, ...shape } = cast.poses![name];
+          return { ...shape, url: `/files/${key}` };
+        }),
+    },
     story: story && {
       message: story.message,
       change: story.change,
@@ -1588,6 +1722,12 @@ function filmDto(piece: MotionPiece): MotionPieceDto["film"] {
   };
 }
 
+const characterDto = (saved: SavedCharacter): SavedCharacterDto => ({
+  slug: saved.slug,
+  who: saved.who,
+  looks: saved.styles.map((s) => s.look),
+  sheetUrl: `/api/characters/${saved.slug}/sheet.png`,
+});
 function savedDto(saved: SavedMotion): SavedMotionDto {
   const { motion } = saved;
   const file = (name: string) =>

@@ -66,9 +66,20 @@ export type MotionFilmDto = {
     imageUrl: string | null;
   }[];
 };
+/** A person saved from an earlier film. */
+export type SavedCharacterDto = {
+  slug: string;
+  who: string;
+  /** The styles they are drawn in already. */
+  looks: string[];
+  sheetUrl: string;
+};
+export type ImageCountDto = { needed: number; max: number };
 /** A film in which an invented person appears: its story, agreed in words before any picture. */
 export type PersonFilmDto = {
   expression: "show" | "hide";
+  /** The saved person, or null until a new one is accepted. */
+  character: string | null;
   story: {
     message: string;
     change: string;
@@ -91,7 +102,33 @@ export type PersonFilmDto = {
   } | null;
   /** What the story tells someone who was not told the message. */
   heardAs: string | null;
+  /** The same for the finished film. */
+  seenAs: string | null;
   talk: { by: "creator" | "ai"; text: string }[];
+  cast: {
+    sheetUrl: string;
+    /** Transparent drawings; `x`, `y` is the point on the ground under the head. */
+    poses: Record<
+      "walkA" | "walkB" | "stand" | "lookUp" | "lookAside",
+      {
+        url: string;
+        width: number;
+        height: number;
+        x: number;
+        y: number;
+        tall: number;
+      }
+    > | null;
+  } | null;
+  /** A change that waits because it needs new images, or was stopped on the way. */
+  pending: { request: string; reply: string } | null;
+  /** New images the next step makes: for the person, and for places and the near picture. */
+  images: {
+    cast: ImageCountDto;
+    film: ImageCountDto;
+    /** Drawing the person again after they were shown. */
+    redraw: ImageCountDto;
+  };
 };
 export type MotionPieceDto = {
   id: string;
@@ -140,6 +177,10 @@ export type MotionPieceDto = {
       | "read"
       | "story"
       | "read-story"
+      | "draw-person"
+      | "draw-near"
+      | "measure"
+      | "watch"
       | "draw"
       | "write"
       | "check"
@@ -154,4 +195,5 @@ export type MotionStudioDto = {
   ready: boolean;
   pieces: MotionPieceDto[];
   motions: SavedMotionDto[];
+  characters: SavedCharacterDto[];
 };

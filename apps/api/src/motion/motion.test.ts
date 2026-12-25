@@ -6,6 +6,7 @@ import {
   type MotionRealPhotos,
 } from "@gen-story/domain";
 import {
+  CharacterLibrary,
   MotionLibrary,
   MotionRenderError,
   type MotionShot,
@@ -120,12 +121,14 @@ async function fixture() {
       poster: Buffer.from("poster"),
     })),
     join: vi.fn<MotionRenderer["join"]>(async () => Buffer.from("0123456789")),
+    person: { stills: vi.fn(), clip: vi.fn() },
   };
   const repository = new SqliteMotionPieceRepository(db);
   const service = new MotionService(
     deps,
     repository,
     library,
+    new CharacterLibrary(`${root}/people`),
     { ask },
     draw,
     () => true,

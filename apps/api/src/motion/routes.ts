@@ -29,6 +29,7 @@ const createWithPersonSchema = z
     photoIds: z.array(z.string().min(1)).min(1).max(PERSON_FILM_LIMITS.photos),
     line,
     expression: z.enum(FACE_CHOICES),
+    character: z.string().max(80).nullable().default(null),
   })
   .strict();
 const approveSchema = z
@@ -114,6 +115,21 @@ export function registerMotionRoutes(router: Router, deps: ApiDependencies) {
     }),
   );
 
+  router.add(
+    "GET",
+    "/api/characters/:slug/sheet.png",
+    guarded(async (_req, res, params) => {
+      const sheet = await (async () =>
+        service.characters.sheet(getParam(params, "slug")))().catch(() => null);
+      if (!sheet) return fail(res, 404, "not_found", "Person not found.");
+      res.writeHead(200, {
+        "content-type": "image/png",
+        "cache-control": "private, no-cache",
+      });
+      res.end(sheet);
+    }),
+  );
+
   const base = "/api/projects/:projectId/motion";
   router.add(
     "GET",
@@ -175,6 +191,14 @@ export function registerMotionRoutes(router: Router, deps: ApiDependencies) {
         202,
         await service.revise(id, getParam(params, "pieceId"), request),
       );
+    }),
+  );
+  router.add(
+    "POST",
+    `${base}/:pieceId/decline`,
+    guarded(async (_req, res, params, id) => {
+      await service.decline(id, getParam(params, "pieceId"));
+      sendJson(res, 200, {});
     }),
   );
   router.add(

@@ -80,7 +80,7 @@ export function stopped(piece: MotionPiece, error: string): MotionPiece {
     ? "ready"
     : piece.state === "planning" && piece.person?.story
       ? "planned"
-      : piece.state === "casting" && piece.person?.cast
+      : piece.state === "casting" && piece.person?.cast?.poses
         ? "cast"
         : null;
   return earlier
