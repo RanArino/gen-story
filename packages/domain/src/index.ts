@@ -284,8 +284,11 @@ export type {
   FilmFrameLayout,
   FilmLayoutOverride,
 } from "./film-layout";
+export * from "./human-movement";
+export * from "./person-film";
 export {
   MOTION_LIMITS,
+  MOTION_MODES,
   MOTION_PARAM_KINDS,
   MOTION_SOUND_SHAPES,
   MOTION_STROKE_ORDERS,
@@ -307,6 +310,7 @@ export {
 export type {
   Motion,
   MotionMap,
+  MotionMode,
   MotionParam,
   MotionPicture,
   MotionPiece,
