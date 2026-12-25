@@ -65,7 +65,7 @@ export function planWalk(
     );
   if (angle > FACING)
     problems.push(
-      `The person is seen from behind, but the path leads ${Math.round(angle)} degrees sideways; at most ${FACING} are possible.`,
+      `The person is seen from behind, but the path leads ${Math.ceil(angle)} degrees sideways; at most ${FACING} are possible.`,
     );
   if (steps < WALK_STEPS.min || steps > WALK_STEPS.max)
     problems.push(
