@@ -1,5 +1,6 @@
 // The sounds of a page follow from what is seen on it. No recordings and no music.
 import {
+  FOOT_DOWN,
   STEP_SECONDS,
   type MotionSound,
   type PagePlace,
@@ -44,7 +45,7 @@ function around(place: Pick<PagePlace, "areas" | "light">, seconds: number) {
 
 export function pageScore(page: PersonPage): SoundScore {
   const times = pageTimes(page);
-  const { seconds, walk, turns, closeUp } = times;
+  const { seconds, hops, turns, closeUp } = times;
   const x = page.place.figure?.to[0] ?? 0.5;
   const pan = panOf(x);
   const sounds = around(page.place, seconds);
@@ -55,22 +56,32 @@ export function pageScore(page: PersonPage): SoundScore {
         ...{ rough: 0.4, rate: 90 },
       }),
     );
-  if (walk)
-    for (let i = 0; i < walk.steps; i++) {
-      const at = walk.from + (i + 1) * STEP_SECONDS;
-      if (at < 0 || at >= seconds) continue;
+  // A soft breath of light where the view changes.
+  const light = (at: number) =>
+    sound("noise", at - 0.05, 0.22, 0.07, {
+      ...{ pitch: 2600, pitchTo: 900, rough: 0.2 },
+    });
+  hops.forEach(({ from, to, steps }, h) => {
+    for (let i = 0; i < steps; i++)
       sounds.push(
-        sound("step", at, 0.2, 0.32 - (0.14 * i) / walk.steps, {
-          ...{ pan, echo: 0.12, pitch: i % 2 ? 286 : 270 },
+        sound("step", from + (i + FOOT_DOWN) * STEP_SECONDS, 0.2, 0.42, {
+          ...{ pan, echo: 0.12, pitch: i % 2 ? 318 : 300 },
+          ...(h && { gain: 0.34 }),
         }),
       );
-    }
+    sounds.push(light(from), light(to));
+  });
   if (turns !== null) sounds.push(sound("brush", turns, 0.3, 0.06, { pan }));
   if (closeUp)
     sounds.push(
-      sound("noise", closeUp.at, 0.45, 0.14, {
-        ...{ pitch: 500, pitchTo: 1800, shape: "swell", pan: 0.5, panTo: 0.2 },
-      }),
+      ...(closeUp.until === null
+        ? [
+            sound("noise", closeUp.at, 0.45, 0.14, {
+              ...{ pitch: 500, pitchTo: 1800, shape: "swell" },
+              ...{ pan: 0.5, panTo: 0.2 },
+            }),
+          ]
+        : [light(closeUp.at), light(closeUp.until)]),
       sound("press", closeUp.says, 0.15, 0.07, { pan: -0.3, pitch: 240 }),
       sound("tone", closeUp.at + 0.3, seconds - closeUp.at, 0.028, {
         ...{ pitch: 220, attack: 0.9, echo: 0.6 },

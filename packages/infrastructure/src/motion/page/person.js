@@ -229,9 +229,10 @@ window.start = async () => {
 
   let close = null;
   if (near) {
-    const { width, height } = layout.closeUp.box;
-    // Twice the size on the page, so that fine strokes stay fine.
-    const paint = painter(Math.round(width * 2), Math.round(height * 2), NEAR);
+    const { width, height } = layout.closeUp.picture;
+    // Up to twice the size on the page, so that fine strokes stay fine.
+    const across = Math.min(1000, Math.round(width * 2));
+    const paint = painter(across, Math.round((across * height) / width), NEAR);
     const drawn = [];
     for (let i = 0; i < near.panels; i++)
       drawn.push(paint.texture(await load(`near-${i}`)));
@@ -252,17 +253,14 @@ window.start = async () => {
   const paper = paperSheet(W, H);
   await document.fonts.ready;
 
-  // The small panel takes its ground colour from the drawing.
-  const tones = (() => {
+  // The small panel takes its ground colour from the upper half of the drawing.
+  const tone = (() => {
     const x = context(1, 2);
     x.imageSmoothingQuality = "high";
     x.drawImage(drawing, 0, 0, 1, 2);
-    const [r, g, b, , r2, g2, b2] = x.getImageData(0, 0, 1, 2).data;
+    const [r, g, b] = x.getImageData(0, 0, 1, 1).data;
     const pale = (v) => Math.round(v * 0.62 + 235 * 0.38);
-    return {
-      back: `rgb(${[r, g, b].map(pale)})`,
-      feet: `rgb(${[r2, g2, b2].map(pale)})`,
-    };
+    return `rgb(${[r, g, b].map(pale)})`;
   })();
 
   /** One drawing of the person with the feet at (cx, cy). */
@@ -354,18 +352,12 @@ window.start = async () => {
     });
     x.restore();
   }
+  const placeNow = (time) =>
+    place.draw(placed, { t: time, night: light.night ? 1 : 0, unit });
   const scene = context(wide, high);
   function placeAndPerson(moment) {
     scene.setTransform(1, 0, 0, 1, 0, 0);
-    scene.drawImage(
-      place.draw(placed, {
-        t: moment.time,
-        night: light.night ? 1 : 0,
-        unit,
-      }),
-      0,
-      0,
-    );
+    scene.drawImage(placeNow(moment.time), 0, 0);
     lamps(scene, moment.time);
     const p = moment.person;
     if (p && figure) {
@@ -373,8 +365,7 @@ window.start = async () => {
       shadow(scene, top, moment);
       scene.save();
       scene.translate(p.x, p.y);
-      // The leg that carries the body straightens: the head rises, the foot stays on the ground.
-      scene.scale(1 - p.settle, 1 + p.settle + p.rise / p.tall);
+      scene.scale(1 - p.settle, 1 + p.settle);
       for (const { name, alpha } of p.poses) {
         scene.globalAlpha = alpha;
         person(scene, name, moment, p.tall, 0, 0, true);
@@ -383,13 +374,51 @@ window.start = async () => {
     }
     return scene.canvas;
   }
+  /** The feet alone: the ground of the place passes under them, a little out of focus. */
+  function feetNear(moment) {
+    const { pose, x: cx, y, tall, ground: g } = moment.feet;
+    scene.setTransform(1, 0, 0, 1, 0, 0);
+    scene.save();
+    scene.imageSmoothingQuality = "high";
+    scene.filter = "blur(3px) saturate(0.92)";
+    scene.drawImage(
+      placeNow(moment.time),
+      ...[g.left * wide, g.top * high, g.width * wide, g.height * high],
+      // Beyond the edges, where the blur would let the paper through.
+      ...[-8, -8, wide + 16, high + 16],
+    );
+    scene.filter = `blur(${tall * 0.007}px)`;
+    scene.globalCompositeOperation = "multiply";
+    scene.globalAlpha = 0.5;
+    scene.fillStyle = "#3a3a4a";
+    scene.beginPath();
+    scene.ellipse(
+      ...[cx + tall * 0.013, y - tall * 0.019],
+      ...[tall * 0.128, tall * 0.0145, 0, 0, 7],
+    );
+    scene.fill();
+    scene.restore();
+    scene.save();
+    scene.imageSmoothingQuality = "high";
+    person(scene, pose, moment, tall, cx, y, true);
+    scene.restore();
+    return scene.canvas;
+  }
+  function flash(x, strength) {
+    if (strength < 0.01) return;
+    x.save();
+    x.globalAlpha = strength;
+    x.fillStyle = "#fffdf4";
+    x.fillRect(panel.left, panel.top, panel.width, panel.height);
+    x.restore();
+  }
   const frame = (x, box, line) => {
     x.strokeStyle = INK;
     x.lineWidth = line;
     x.strokeRect(box.left, box.top, box.width, box.height);
   };
   function insetPanel(x, moment) {
-    const { shown, part, rise } = moment.inset;
+    const { shown } = moment.inset;
     if (shown <= 0 || !moment.person) return;
     const { left, top, width, height } = inset;
     const now = { ...inset, width: width * shown };
@@ -397,7 +426,7 @@ window.start = async () => {
     x.beginPath();
     x.rect(now.left, now.top, now.width, now.height);
     x.clip();
-    x.fillStyle = tones[part];
+    x.fillStyle = tone;
     x.fillRect(left, top, width, height);
     // Hand-drawn hatching that is redrawn a few times a second.
     x.save();
@@ -414,33 +443,32 @@ window.start = async () => {
     }
     x.restore();
     const pose = moment.person.poses.at(-1).name;
-    const middle = left + width / 2;
-    if (part === "feet") {
-      const ground = top + height - 34;
-      x.save();
-      x.globalAlpha = 0.35;
-      x.fillStyle = "#30303c";
-      x.filter = "blur(9px)";
-      x.beginPath();
-      x.ellipse(middle, ground, 150, 15, 0, 0, 7);
-      x.fill();
-      x.restore();
-      const tall = height * 3.3;
-      person(x, pose, moment, tall, middle, ground, false);
-    } else {
-      const tall = height * 3.4;
-      const y = top + height * 0.16 + tall - rise * tall;
-      person(x, pose, moment, tall, middle, y, false);
-    }
+    const tall = height * 3.4;
+    const feet = top + height * 0.16 + tall;
+    person(x, pose, moment, tall, left + width / 2, feet, false);
     x.restore();
     frame(x, now, 5);
   }
-  function nearPanel(x, moment) {
-    const { shown, balloon, letters } = moment.closeUp;
-    if (shown <= 0) return;
-    const { box, balloon: b, size, tail } = layout.closeUp;
+  /** The mouth fills the panel. */
+  function mouthNear(x, moment) {
+    const { box, picture: p, tail } = layout.closeUp;
+    const { closer } = moment.closeUp;
     x.save();
-    x.translate((1 - shown) * (W - box.left + 60), 0);
+    x.beginPath();
+    x.rect(box.left, box.top, box.width, box.height);
+    x.clip();
+    x.translate(tail[0], tail[1]);
+    x.scale(closer, closer);
+    x.translate(-tail[0], -tail[1]);
+    x.imageSmoothingQuality = "high";
+    x.drawImage(close(moment.closeUp), p.left, p.top, p.width, p.height);
+    x.restore();
+  }
+  /** The whole near picture slides in beside the place. */
+  function nearPanel(x, moment) {
+    const { box } = layout.closeUp;
+    x.save();
+    x.translate((1 - moment.closeUp.shown) * (W - box.left + 60), 0);
     x.save();
     x.shadowColor = "rgba(20,16,12,.45)";
     x.shadowBlur = 26;
@@ -458,6 +486,10 @@ window.start = async () => {
     );
     frame(x, box, 6);
     x.restore();
+  }
+  function speech(x, moment) {
+    const { balloon, letters } = moment.closeUp;
+    const { balloon: b, size, tail } = layout.closeUp;
     if (balloon <= 0) return;
     const [cx, cy] = [b.left + b.width / 2, b.top + b.height / 2];
     const [w, h] = [b.width / 2, b.height / 2];
@@ -480,19 +512,24 @@ window.start = async () => {
     vertical(x, says, b, size, letters);
   }
   function sheet(x, moment) {
+    const seen = close && moment.closeUp?.shown > 0;
     x.drawImage(paper, 0, 0);
-    x.drawImage(
-      placeAndPerson(moment),
-      panel.left,
-      panel.top,
-      panel.width,
-      panel.height,
-    );
+    if (seen && near.alone) mouthNear(x, moment);
+    else
+      x.drawImage(
+        moment.feet && figure ? feetNear(moment) : placeAndPerson(moment),
+        panel.left,
+        panel.top,
+        panel.width,
+        panel.height,
+      );
+    flash(x, moment.flash);
     frame(x, panel, 5);
     if (moment.inset) insetPanel(x, moment);
     if (layout.words)
       vertical(x, words, layout.words, layout.words.size, moment.words);
-    if (moment.closeUp && close) nearPanel(x, moment);
+    if (seen && !near.alone) nearPanel(x, moment);
+    if (seen) speech(x, moment);
   }
   const next = context(W, H);
   window.shoot = async (moment, url) => {

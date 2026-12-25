@@ -6,6 +6,7 @@ import {
   planWalk,
   STEP_SECONDS,
   SMALLEST_PERSON,
+  stagesOf,
   stepsBeyond,
   walkerAt,
   type Walk,
@@ -22,12 +23,11 @@ const problems = (walk: Walk) => {
 };
 
 describe("planWalk", () => {
-  it("turns a path into whole steps with a fixed tempo", () => {
+  it("turns a path into whole steps", () => {
     const from = fitWalk(lane);
     const plan = planWalk({ ...lane, from });
     if ("problems" in plan) throw new Error(plan.problems.join(" "));
     expect(plan.steps).toBeGreaterThan(3);
-    expect(plan.seconds).toBeCloseTo(plan.steps * STEP_SECONDS);
   });
 
   it("refuses what nobody does, and says why", () => {
@@ -93,21 +93,55 @@ describe("stepsBeyond", () => {
   });
 });
 
+describe("stagesOf", () => {
+  const steps = 6;
+  const free = { ...lane, ahead: 0.53 };
+  const heights = (spots: [number, number][]) =>
+    spots.map(([, y]) => personHeight(y, lane));
+
+  it("begins where the whole person is seen and ends where the walk leads", () => {
+    const { spots, seen } = stagesOf(free, steps, false);
+    expect(spots).toHaveLength(2);
+    expect(spots[0]![1]).toBeLessThanOrEqual(1);
+    expect(spots[1]).toEqual(lane.to.map((v) => expect.closeTo(v, 6)));
+    expect(seen).toEqual([3]);
+    // A walk whose end is below the picture still goes on by at least two steps.
+    const near: Walk = { ...lane, from: [0.8, 2], to: [0.8, 1.2] };
+    const below = stagesOf({ ...near, ahead: null }, steps, false);
+    expect(below.seen).toEqual([2]);
+    expect(below.spots[0]).toEqual(walkerAt(near, 4 / 6));
+  });
+
+  it("goes on twice when someone does not stop, as far as the ground is free", () => {
+    const { spots, seen } = stagesOf(free, steps, true);
+    expect(seen).toEqual([3, 2]);
+    const [first, second, third] = heights(spots) as [number, number, number];
+    expect(second).toBeLessThan(first);
+    expect(third).toBeLessThan(second);
+    expect(spots[2]![1]).toBeLessThan(lane.to[1]);
+    expect(spots[2]![1]).toBeGreaterThanOrEqual(free.ahead);
+    const blocked = stagesOf({ ...lane, ahead: null }, steps, true);
+    expect(blocked.spots).toHaveLength(2);
+    expect(blocked.spots[1]![1]).toBeCloseTo(lane.to[1]);
+  });
+});
+
 describe("gait", () => {
-  it("never goes back, keeps a foot on the ground and shrinks with distance", () => {
-    const steps = 6;
+  it("puts one foot before the other and never goes back", () => {
+    const steps = 3;
     let last = -1;
-    for (let t = 0; t <= steps * STEP_SECONDS; t += 1 / 30) {
-      const g = gait(t, steps);
-      expect(g.progress).toBeGreaterThanOrEqual(last);
-      expect(g.rise).toBeLessThanOrEqual(0.02);
-      last = g.progress;
+    const poses: string[] = [];
+    for (let t = 0; t < steps * STEP_SECONDS; t += 1 / 30) {
+      const { pose, gone, sway } = gait(t, steps);
+      expect(gone).toBeGreaterThanOrEqual(last);
+      expect(Math.abs(sway)).toBeLessThanOrEqual(1);
+      if (poses.at(-1) !== pose) poses.push(pose);
+      last = gone;
     }
-    expect(gait(steps * STEP_SECONDS, steps).progress).toBe(1);
-    const near = walkerAt(lane, 0.2);
-    const far = walkerAt(lane, 0.8);
-    expect(personHeight(near[1], lane)).toBeGreaterThan(
-      personHeight(far[1], lane),
-    );
+    expect(poses).toEqual([
+      ...["walkA", "stand", "walkB", "stand"],
+      ...["walkA", "stand"],
+    ]);
+    expect(gait(steps * STEP_SECONDS, steps).gone).toBe(steps);
   });
 });

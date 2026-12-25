@@ -1,14 +1,15 @@
 // One page of a film with a person: where everything lies, when it happens, and what exactly is
 // seen at a moment. The browser page only paints what is worked out here.
+// A person seen whole stays almost still. What moves is seen near: the feet, the mouth.
 import {
   gait,
   isWalk,
   personHeight,
   planWalk,
   STEP_SECONDS,
-  stepsBeyond,
-  walkerAt,
+  stagesOf,
   type PagePlace,
+  type PicturePoint,
   type PoseName,
   type StoryPage,
 } from "@gen-story/domain";
@@ -26,6 +27,14 @@ const WRITTEN = 9;
 const READ = 6;
 const SAID = 8;
 const SAYS_SIZE = 44;
+/** Seconds someone stands before going on, and at least after the last steps. */
+const STANDS = { before: 0.9, between: 1.3, after: 1.4 };
+/** Where the feet stand in the panel when they are seen near, as a share of its height. */
+const FEET = 0.86;
+/** Share of the body height below which no hand hangs. */
+const BELOW_HANDS = 0.38;
+/** Share of the near picture's width that is seen when the mouth fills the panel. */
+const MOUTH_VIEW = 0.7;
 
 export type Box = { left: number; top: number; width: number; height: number };
 export type PersonPage = {
@@ -33,8 +42,14 @@ export type PersonPage = {
   place: Pick<PagePlace, "figure" | "light" | "areas">;
   /** Width of the background drawing divided by its height. */
   aspect: number;
-  /** The near picture, when this page has one. `mouth` is its height in the picture, 0..1. */
-  near: { aspect: number; speaks: boolean; mouth: number } | null;
+  /** The near picture, when this page has one. */
+  near: {
+    aspect: number;
+    /** The mouth as fractions [left, top, right, bottom]; null when it does not speak. */
+    mouth: [number, number, number, number] | null;
+    /** The mouth, when there is one, fills the panel; otherwise the whole picture is laid beside the place. */
+    alone: boolean;
+  } | null;
   /** Position in the film; every other page is laid out the other way round. */
   index: number;
 };
@@ -42,17 +57,20 @@ export type PageLayout = {
   /** The whole background drawing, never cut. */
   panel: Box;
   words: (Box & { size: number }) | null;
-  /** A small panel with a part of the person, in the space that is left. */
+  /** A small panel with the person from the chest up, in the space that is left. */
   inset: Box | null;
-  /** The tail of the balloon ends at `tail`, on the edge of the picture beside the mouth. */
+  /** The whole near picture lies at `picture` and is seen inside `box`. The tail ends beside the mouth. */
   closeUp: {
     box: Box;
+    picture: Box;
     balloon: Box;
     size: number;
     tail: [x: number, y: number];
   } | null;
 };
 
+const between = (x: number, low: number, high: number) =>
+  Math.min(high, Math.max(low, x));
 const longest = (lines: string[]) =>
   Math.max(0, ...lines.map((l) => [...l].length));
 /** Room that vertical lines need at a letter size of 1. */
@@ -92,7 +110,9 @@ export function pageLayout(page: PersonPage): PageLayout {
     height: PAGE.height - 2 * MARGIN,
   };
   const flip = page.index % 2 === 1 && !near;
-  const person = page.place.figure !== null && !near;
+  // Someone who goes on is seen near already, by the feet.
+  const person = page.place.figure !== null && !near && !isWalk(story.action);
+  const beside = near !== null && !near.alone;
   const layout: PageLayout = {
     panel: { left: 0, top: 0, width: 0, height: 0 },
     ...{ words: null, inset: null, closeUp: null },
@@ -103,7 +123,7 @@ export function pageLayout(page: PersonPage): PageLayout {
 
   if (aspect >= 0.95) {
     // Words above or below a wide picture.
-    const strip = words || person || near;
+    const strip = words || person || beside;
     const height = Math.min(room.width / aspect, strip ? 960 : room.height);
     const width = height * aspect;
     const band = strip ? Math.min(420, room.height - GAP - height) : 0;
@@ -122,8 +142,8 @@ export function pageLayout(page: PersonPage): PageLayout {
         width: words ? inset : width,
       };
     if (words) {
-      const from = near ? left : person ? left + inset + GAP : left;
-      const to = near ? left + 430 : left + width;
+      const from = person ? left + inset + GAP : left;
+      const to = beside ? left + 430 : left + width;
       layout.words = lettered(
         { left: from, top: bandTop, width: to - from, height: band },
         words,
@@ -164,6 +184,55 @@ export function pageLayout(page: PersonPage): PageLayout {
   }
 
   if (near && story.closeUp) {
+    const { says } = story.closeUp;
+    const { panel } = layout;
+    const balloon = {
+      width: says.length * SAYS_SIZE * LINE + 116,
+      height: longest(says) * SAYS_SIZE * LETTER + 130,
+    };
+    const column = layout.words && aspect < 0.95 ? layout.words : null;
+    const least = column ? column.left + column.width + 8 : 16;
+    if (near.alone) {
+      const [l, t, r, b] = near.mouth!;
+      const x = (l + r) / 2;
+      const width = Math.max(
+        panel.width / MOUTH_VIEW,
+        panel.height * near.aspect,
+      );
+      const height = width / near.aspect;
+      // The words are on the side to which the mouth is open.
+      const side = x < 0.5 ? 1 : -1;
+      const picture: Box = {
+        ...{ width, height },
+        left: between(
+          panel.left + panel.width * (0.5 - 0.12 * side) - x * width,
+          panel.left + panel.width - width,
+          panel.left,
+        ),
+        top: between(
+          panel.top + panel.height * 0.55 - ((t + b) / 2) * height,
+          panel.top + panel.height - height,
+          panel.top,
+        ),
+      };
+      const outer =
+        side < 0
+          ? panel.left - GAP
+          : panel.left + panel.width + GAP - balloon.width;
+      layout.closeUp = {
+        ...{ box: panel, picture, size: SAYS_SIZE },
+        balloon: {
+          ...balloon,
+          left: between(outer, least, PAGE.width - 16 - balloon.width),
+          top: Math.max(16, panel.top - 60),
+        },
+        tail: [
+          picture.left + (x + side * ((r - l) / 2 + 0.03)) * width,
+          picture.top + ((t + b) / 2) * height,
+        ],
+      };
+      return layout;
+    }
     const width = near.aspect < 0.6 ? 470 : 500;
     const height = width / near.aspect;
     const box: Box = {
@@ -171,27 +240,18 @@ export function pageLayout(page: PersonPage): PageLayout {
       left: PAGE.width - GAP - width,
       top: Math.max(MARGIN, bottom - height),
     };
-    const { says } = story.closeUp;
-    const balloon = {
-      width: says.length * SAYS_SIZE * LINE + 116,
-      height: longest(says) * SAYS_SIZE * LETTER + 130,
-    };
-    const least = layout.words && aspect < 0.95 ? layout.words : null;
-    const left = Math.max(
-      least ? least.left + least.width + 8 : 16,
-      box.left - balloon.width - 26,
-    );
+    const left = Math.max(least, box.left - balloon.width - 26);
     const usual = Math.max(16, Math.min(box.top + 50, floor - balloon.height));
     // Above the head of the person where there is room, as long as it still reaches the speaker.
-    const head = headBelow(page, layout.panel, left, left + balloon.width);
+    const head = headBelow(page, panel, left, left + balloon.width);
     const above = head - balloon.height - 12;
     const raised = above >= 16 && above + balloon.height > box.top + 90;
     const top = raised ? Math.min(usual, above) : usual;
+    const mouth = near.mouth ? (near.mouth[1] + near.mouth[3]) / 2 : 0.25;
     layout.closeUp = {
-      box,
-      size: SAYS_SIZE,
+      ...{ box, picture: box, size: SAYS_SIZE },
       balloon: { ...balloon, left, top },
-      tail: [box.left + 16, box.top + near.mouth * height],
+      tail: [box.left + 16, box.top + mouth * height],
     };
   }
   return layout;
@@ -200,16 +260,19 @@ export function pageLayout(page: PersonPage): PageLayout {
 export type PageTimes = {
   seconds: number;
   words: { at: number };
-  walk: {
-    from: number;
-    to: number;
-    steps: number;
-    /** Steps as far as the measured end; someone who does not stop goes beyond it. */
-    measured: number;
-  } | null;
+  /** Where the person stands one after the other. Between two places the feet are seen near. */
+  spots: PicturePoint[];
+  hops: { from: number; to: number; steps: number }[];
   /** The person leaves the plain standing pose. */
   turns: number | null;
-  closeUp: { at: number; says: number; said: number; ends: number } | null;
+  closeUp: {
+    at: number;
+    says: number;
+    said: number;
+    ends: number;
+    /** The whole person is seen again; null when the near picture stays. */
+    until: number | null;
+  } | null;
 };
 const letters = (lines: string[]) => [...lines.join("")].length;
 export function pageTimes(page: PersonPage): PageTimes {
@@ -219,49 +282,46 @@ export function pageTimes(page: PersonPage): PageTimes {
   const wordsAt = start + 0.35;
   const read = count ? wordsAt + count / READ + 0.6 : start + 1.6;
   let end = Math.max(read, start + 2);
-  let walk: PageTimes["walk"] = null;
+  let spots = place.figure ? [place.figure.to] : [];
+  const hops: PageTimes["hops"] = [];
   let turns: number | null = null;
   if (isWalk(story.action) && place.figure?.from) {
     const { from } = place.figure;
     const path = { ...place.figure, from, aspect: page.aspect };
     const plan = planWalk(path);
     if ("problems" in plan) throw new Error(plan.problems.join(" "));
-    const measured = plan.steps;
-    let steps = measured;
-    const begins = start - 0.2;
-    // Someone who goes on walking is on the way until the page ends, if there is a way.
-    const goesOn = story.action === "walkAway";
-    if (goesOn) {
-      end = Math.max(end, SHORTEST);
-      const all = Math.ceil((end - begins) / STEP_SECONDS);
-      steps += stepsBeyond(path, steps, all - steps);
+    const stages = stagesOf(path, plan.steps, story.action === "walkAway");
+    ({ spots } = stages);
+    let at = start + STANDS.before;
+    for (const steps of stages.seen) {
+      const to = at + steps * STEP_SECONDS;
+      hops.push({ from: at, to, steps });
+      at = to + STANDS.between;
     }
-    walk = {
-      ...{ from: begins, to: begins + steps * STEP_SECONDS },
-      ...{ steps, measured },
-    };
-    end = Math.max(end, walk.to + (goesOn && walk.to >= end ? 0 : 0.9));
+    end = Math.max(end, hops.at(-1)!.to + STANDS.after);
   } else if (story.action === "lookUp" || story.action === "lookAside") {
     turns = start + 1.1;
     end = Math.max(end, turns + 1.7);
   }
   let closeUp: PageTimes["closeUp"] = null;
   if (page.near && story.closeUp) {
+    const { alone } = page.near;
     const at = end + 0.1;
-    const says = at + 1.1;
+    const says = at + (alone ? 0.35 : 1.1);
     const spoken = letters(story.closeUp.says);
     const said = says + 0.2 + spoken / SAID;
     const ends = said + 0.45;
-    closeUp = { at, says, said, ends };
-    end = Math.max(ends + 1.6, says + spoken / READ + 1.2);
+    const seen = Math.max(ends + 1.6, says + spoken / READ + 1.2);
+    closeUp = { at, says, said, ends, until: alone ? seen : null };
+    end = alone ? seen + STANDS.after : seen;
   }
   // Whole frames, so that the clips of a film add up exactly.
   const seconds = Math.ceil(Math.max(end, SHORTEST) * FPS) / FPS;
-  return { seconds, words: { at: wordsAt }, walk, turns, closeUp };
+  return { seconds, words: { at: wordsAt }, spots, hops, turns, closeUp };
 }
 export const pageSeconds = (page: PersonPage) => pageTimes(page).seconds;
 
-const clamp = (x: number) => Math.min(1, Math.max(0, x));
+const clamp = (x: number) => between(x, 0, 1);
 const ease = (x: number) => clamp(x) ** 2 * (3 - 2 * clamp(x));
 const easeOut = (x: number) => 1 - (1 - clamp(x)) ** 3;
 
@@ -276,18 +336,30 @@ export type PersonMoment = {
     x: number;
     y: number;
     tall: number;
-    /** Rise of the head while the feet stay on the ground, in pixels. */
-    rise: number;
     /** Slight give when a new pose is taken. */
     settle: number;
     breath: number;
   } | null;
-  inset: { shown: number; part: "feet" | "back"; rise: number } | null;
+  /** The feet alone, filling the panel, with the ground on which they walk behind them. */
+  feet: {
+    pose: PoseName;
+    /** The point between the feet, and the height of the whole person, in pixels of the panel. */
+    x: number;
+    y: number;
+    tall: number;
+    /** Part of the drawing, as fractions of it. */
+    ground: Box;
+  } | null;
+  /** Light over the panel where one view gives way to another, 0..1. */
+  flash: number;
+  inset: { shown: number } | null;
   /** Letters that are shown; the fraction is the letter that is appearing. */
   words: number;
   closeUp: {
     /** 0 outside the page, 1 in its place. */
     shown: number;
+    /** The picture grows slowly while the mouth is seen alone. */
+    closer: number;
     balloon: number;
     letters: number;
     /** Strength of the speaking and of the last drawing of the mouth. */
@@ -297,6 +369,23 @@ export type PersonMoment = {
   } | null;
 };
 
+/** Ground around someone's feet, low enough that nothing above the horizon is in it. */
+function groundAt([x, y]: PicturePoint, horizon: number, gone: number): Box {
+  const bottom = Math.min(1, y + 0.02);
+  const height = Math.min(0.2, (bottom - Math.max(0, horizon)) / 1.4);
+  // Looking down, the ground is seen less foreshortened than in the drawing.
+  const width = Math.min(1, height / 0.72);
+  return {
+    ...{ width, height },
+    left: between(x - width / 2, 0, 1 - width),
+    // Little enough that three steps do not leave a narrow path.
+    top: bottom - height * (1 + 0.08 * gone),
+  };
+}
+/** Strongest at the cut, quickly there and more slowly gone. */
+const flashAt = (since: number) =>
+  since < 0 ? clamp(1 + since / 0.07) * 0.8 : Math.exp(-since / 0.1) * 0.95;
+
 export function pageMoment(
   page: PersonPage,
   time: number,
@@ -305,67 +394,73 @@ export function pageMoment(
 ): PersonMoment {
   const { story, place, near } = page;
   const { panel } = layout;
-  const { walk, turns, closeUp } = times;
+  const { spots, hops, turns, closeUp } = times;
   let person: PersonMoment["person"] = null;
+  let feet: PersonMoment["feet"] = null;
   if (place.figure) {
-    const { horizon, scale, from, to } = place.figure;
-    const step =
-      walk && time < walk.to ? gait(time - walk.from, walk.steps) : null;
-    const moves = step && time >= walk!.from ? step : null;
-    const [x, y] =
-      walk && from
-        ? walkerAt(
-            { horizon, scale, aspect: page.aspect, from, to },
-            ((step ? step.progress : 1) * walk.steps) / walk.measured,
-          )
-        : to;
-    const tall = personHeight(y, { horizon, scale }) * panel.height;
+    const { horizon, scale } = place.figure;
+    const [x, y] = spots[hops.filter(({ from }) => time >= from).length]!;
     // A pose changes over three frames, as in limited animation.
-    const changed = walk && time >= walk.to ? walk.to : turns;
-    const since = changed !== null && time >= changed ? time - changed : null;
-    const now: PoseName = moves
-      ? moves.pose
-      : turns !== null && time >= turns
-        ? (story.action as "lookUp" | "lookAside")
-        : "stand";
-    const fresh = since !== null && now !== "stand" ? clamp(since * 10) : 1;
+    const since = turns !== null && time >= turns ? time - turns : null;
+    const now: PoseName =
+      since === null ? "stand" : (story.action as "lookUp" | "lookAside");
+    const fresh = since === null ? 1 : clamp(since * 10);
     person = {
       poses: [
         ...(fresh < 1 ? [{ name: "stand" as const, alpha: 1 }] : []),
         { name: now, alpha: fresh },
       ],
-      x: x * panel.width + (moves?.lean ?? 0) * tall,
+      x: x * panel.width,
       y: y * panel.height,
-      tall,
-      rise: (moves?.rise ?? 0) * tall,
+      tall: personHeight(y, { horizon, scale }) * panel.height,
       settle:
         since === null
           ? 0
           : Math.exp(-since * 9) * Math.cos(since * 14) * 0.0025,
       breath: 0.0022 * Math.sin(time * 2.1),
     };
+    const hop = hops.find(({ from, to }) => time >= from && time < to);
+    if (hop) {
+      const { pose, gone, sway } = gait(time - hop.from, hop.steps);
+      feet = {
+        pose,
+        x: panel.width * (0.5 + 0.016 * sway),
+        y: panel.height * FEET,
+        tall: Math.max(
+          2.35 * Math.sqrt(panel.width * panel.height),
+          (panel.height * FEET) / BELOW_HANDS,
+        ),
+        ground: groundAt(spots[0]!, horizon, gone),
+      };
+    }
   }
+  const cuts = hops.flatMap(({ from, to }) => [from, to]);
+  if (closeUp && closeUp.until !== null) cuts.push(closeUp.at, closeUp.until);
   const said = closeUp ? time - closeUp.says - 0.2 : 0;
   return {
     time,
     turned: page.index ? ease(time / TURN) : 1,
-    person,
+    ...{ person, feet },
+    flash: Math.max(0, ...cuts.map((cut) => flashAt(time - cut))),
     inset: layout.inset && {
       shown: easeOut((time - (page.index ? TURN : 0.1)) / 0.5),
-      part: isWalk(story.action) ? "feet" : "back",
-      rise: person && person.tall ? person.rise / person.tall : 0,
     },
     words: Math.max(0, (time - times.words.at) * WRITTEN),
     closeUp: closeUp && {
-      shown: easeOut((time - closeUp.at) / 0.42),
+      shown:
+        closeUp.until === null
+          ? easeOut((time - closeUp.at) / 0.42)
+          : Number(time >= closeUp.at && time < closeUp.until),
+      closer:
+        closeUp.until === null ? 1 : 1 + 0.012 * Math.max(0, time - closeUp.at),
       balloon: easeOut((time - closeUp.says) / 0.28),
       letters: Math.max(0, said * SAID),
       // Lips open and close about three times a second, and only while words appear.
       speaks:
-        near!.speaks && said > 0 && time < closeUp.said
+        near!.mouth && said > 0 && time < closeUp.said
           ? clamp(0.5 - 0.95 * Math.cos(said * 2 * Math.PI * 3))
           : 0,
-      rests: near!.speaks ? ease((time - closeUp.ends) / 0.12) : 0,
+      rests: near!.mouth ? ease((time - closeUp.ends) / 0.12) : 0,
       breath: (1 - Math.cos((time - closeUp.at) * 1.7)) / 2,
     },
   };

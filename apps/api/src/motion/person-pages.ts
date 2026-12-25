@@ -325,10 +325,9 @@ async function shotsOf(run: PersonRun): Promise<Pages> {
         aspect: size.width / size.height,
         near: own && {
           aspect: own.closeUp.width / own.closeUp.height,
-          speaks: own.closeUp.panels.length > 1,
-          mouth: own.closeUp.mouth
-            ? (own.closeUp.mouth[1] + own.closeUp.mouth[3]) / 2
-            : 0.25,
+          mouth: own.closeUp.mouth,
+          // Someone whose expression should be seen is shown with the whole face.
+          alone: run.film.expression === "hide" && own.closeUp.mouth !== null,
         },
       },
     };
@@ -336,14 +335,18 @@ async function shotsOf(run: PersonRun): Promise<Pages> {
   return { shots, backgrounds };
 }
 
-/** Moments worth looking at: on the way, when the words can be read, and at the end. */
-function moments(page: PersonPage): number[] {
-  const { seconds, walk, turns, closeUp, words } = pageTimes(page);
-  const middle = walk
-    ? (Math.max(0.6, walk.from) + walk.to) / 2
-    : (turns ?? words.at) + 0.6;
-  const before = closeUp ? closeUp.at - 0.1 : seconds * 0.8;
-  return [Math.min(0.75, seconds / 4), middle, before, seconds - 0.05];
+/**
+ * Moments worth looking at: the beginning, what moves (the feet, or the pose that is taken), the
+ * whole person where they end up, and the last thing that is told.
+ */
+function moments(page: PersonPage): [number, number, number, number] {
+  const { seconds, hops, turns, closeUp, words } = pageTimes(page);
+  const [hop] = hops;
+  const moves = hop ? (hop.from + hop.to) / 2 : (turns ?? words.at) + 0.6;
+  // Clear of the light in which the view changes.
+  const whole = closeUp ? closeUp.at - 0.1 : seconds - 0.4;
+  const told = closeUp?.until ? closeUp.until - 0.2 : seconds - 0.05;
+  return [Math.min(0.75, seconds / 4), moves, whole, told];
 }
 
 async function review(run: PersonRun): Promise<void> {
@@ -406,11 +409,11 @@ async function view(run: PersonRun): Promise<string> {
   const { shots } = await shotsOf(run);
   const sheets: Buffer[] = [];
   for (const shot of shots) {
-    const [, middle, , end] = moments(shot.page);
+    const [first, moves, , told] = moments(shot.page);
     const frames = await run.tools.alone(() =>
-      run.tools.renderer.stills(shot, [middle!, end!], run.signal),
+      run.tools.renderer.stills(shot, [first, moves, told], run.signal),
     );
-    sheets.push(await frameSheet(frames, 2));
+    sheets.push(await frameSheet(frames, 3));
   }
   const { tells } = await run.ask<{ tells: string }>(
     "read",

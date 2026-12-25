@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { PagePlace } from "@gen-story/domain";
+import { fitWalk, type PagePlace } from "@gen-story/domain";
 import { pageScore } from "./sounds.js";
 import {
   PAGE,
@@ -32,13 +32,18 @@ const page = (change: Partial<PersonPage> = {}): PersonPage => ({
 });
 const near = (change: Partial<PersonPage> = {}) =>
   page({
-    near: { aspect: 0.48, speaks: true, mouth: 0.2 },
+    near: { aspect: 0.48, mouth: [0.55, 0.18, 0.8, 0.22], alone: false },
     ...change,
     story: {
       action: "lookAside",
       words: ["一二三四五六七八九", "一二三", "一二三四五"],
       closeUp: { says: ["一二三四五六七八九", "一二三"], endsOn: "calm" },
     },
+  });
+const alone = (change: Partial<PersonPage> = {}) =>
+  near({
+    near: { aspect: 0.48, mouth: [0.55, 0.18, 0.8, 0.22], alone: true },
+    ...change,
   });
 const overlap = (a: Box, b: Box) =>
   Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left) > 1 &&
@@ -73,11 +78,12 @@ it.each([
   "keeps the %s drawing whole and its words free of everything else",
   (_, aspect) => {
     for (const index of [0, 1])
-      for (const make of [page, near]) {
+      for (const make of [page, near, alone]) {
         const layout = pageLayout(make({ aspect, index }));
         const { panel, words, inset, closeUp } = layout;
         expect(panel.width / panel.height).toBeCloseTo(aspect, 3);
-        const others = [panel, inset, closeUp?.box, closeUp?.balloon];
+        const { box: seen, balloon, picture } = closeUp ?? {};
+        const others = [panel, inset, seen, balloon];
         for (const box of [...others, words])
           if (box) {
             expect(box.left).toBeGreaterThanOrEqual(0);
@@ -88,7 +94,22 @@ it.each([
         for (const box of others)
           if (box) expect(overlap(words!, box)).toBe(false);
         expect(words!.size).toBeGreaterThanOrEqual(30);
-        if (closeUp) expect(overlap(closeUp.box, closeUp.balloon)).toBe(false);
+        if (make === near) expect(overlap(seen!, balloon!)).toBe(false);
+        if (make !== alone) continue;
+        // The mouth fills the whole panel, and the balloon leaves it free.
+        expect(seen).toEqual(panel);
+        expect(picture!.left).toBeLessThanOrEqual(panel.left);
+        expect(picture!.top).toBeLessThanOrEqual(panel.top);
+        const right = (b: Box) => b.left + b.width;
+        const bottom = (b: Box) => b.top + b.height;
+        expect(right(picture!)).toBeGreaterThanOrEqual(right(panel) - 1e-6);
+        expect(bottom(picture!)).toBeGreaterThanOrEqual(bottom(panel) - 1e-6);
+        const mouth: Box = {
+          left: picture!.left + 0.55 * picture!.width,
+          top: picture!.top + 0.18 * picture!.height,
+          ...{ width: 0.25 * picture!.width, height: 0.04 * picture!.height },
+        };
+        expect(overlap(mouth, balloon!)).toBe(false);
       }
   },
 );
@@ -110,42 +131,94 @@ it("gives time to read, and counts whole frames", () => {
   const long = pageTimes(page());
   expect(long.seconds).toBeGreaterThan(short.seconds);
   expect(long.seconds).toBeGreaterThan(17 / 6);
-  for (const { seconds } of [short, long, pageTimes(near())])
+  for (const { seconds } of [
+    short,
+    long,
+    pageTimes(near()),
+    pageTimes(alone()),
+  ])
     expect(seconds * 30).toBeCloseTo(Math.round(seconds * 30), 6);
 });
 
-it("walks with steps that are heard when a foot lands", () => {
+it("shows the steps on the feet, and then the person farther on", () => {
   const stops = walking("walkAwayAndStop");
-  const { walk, seconds } = pageTimes(stops);
-  expect(walk!.to).toBeLessThan(seconds - 0.5);
-  // Nobody moves before the walk begins or after it ends.
-  const at = (t: number) => pageMoment(stops, t).person!;
-  expect(at(walk!.to + 0.1).y).toBeCloseTo(at(seconds).y, 6);
-  expect(at(walk!.from + 0.6).y).toBeGreaterThan(at(walk!.to).y);
-  expect(at(seconds).poses.at(-1)!.name).toBe("stand");
-  const steps = pageScore(stops).sounds.filter((s) => s.voice === "step");
-  expect(steps).toHaveLength(walk!.steps);
+  const { hops, seconds } = pageTimes(stops);
+  expect(hops).toHaveLength(1);
+  const [{ from, to, steps }] = hops as [(typeof hops)[0]];
+  const at = (t: number) => pageMoment(stops, t);
+  expect(at(from - 0.1).feet).toBeNull();
+  expect(at(to).feet).toBeNull();
+  // Both cuts lie in a flash of light, and nothing else does.
+  for (const cut of [from, to]) expect(at(cut).flash).toBeGreaterThan(0.9);
+  for (const still of [0.6, (from + to) / 2, seconds])
+    expect(at(still).flash).toBeLessThan(0.05);
+  const spots = new Set<number>();
+  const feet = new Set<string>();
+  for (let t = 0; t < seconds; t += 1 / 30) {
+    const { person, feet: near } = at(t);
+    // The whole person only stands.
+    expect(person!.poses).toEqual([{ name: "stand", alpha: 1 }]);
+    spots.add(person!.y);
+    if (!near) continue;
+    feet.add(near.pose);
+    // The ground is part of the drawing, below the horizon.
+    const { left, top, width, height } = near.ground;
+    expect(Math.min(left, 1 - left - width)).toBeGreaterThanOrEqual(0);
+    expect(top).toBeGreaterThan(0.52);
+    expect(top + height).toBeLessThanOrEqual(1);
+  }
+  expect(spots.size).toBe(2);
+  expect(feet).toEqual(new Set(["walkA", "walkB", "stand"]));
+  expect(at(seconds).person!.y).toBeLessThan(at(0).person!.y);
+  const heard = pageScore(stops).sounds.filter((s) => s.voice === "step");
+  expect(heard).toHaveLength(steps);
+  for (const { offset } of heard) {
+    expect(offset).toBeGreaterThan(from);
+    expect(offset).toBeLessThan(to);
+  }
 });
 
-it("shows someone who walks on from the beginning to the end of the page", () => {
-  const on = walking("walkAway", ["一二三四五六七八九", "一二三四五六七八九"]);
-  const { walk, seconds } = pageTimes(on);
-  expect(walk!.steps).toBeGreaterThan(walk!.measured);
-  expect(walk!.from).toBeLessThan(1);
-  expect(seconds - walk!.to).toBeLessThan(1 / 30);
-  const at = (t: number) => pageMoment(on, t).person!;
-  // Beyond the measured end, but as fast as before and never standing.
-  const { height } = pageLayout(on).panel;
-  expect(at(seconds - 0.05).y).toBeLessThan(0.8 * height);
-  const names = Array.from(
-    { length: 60 },
-    (_, i) => at(2 + i / 30).poses.at(-1)!.name,
-  );
-  expect(new Set(names)).toEqual(new Set(["walkA", "walkB", "stand"]));
-  // Without free ground ahead they stop where it ends, and rest there.
-  const blocked = pageTimes(walking("walkAway", on.story.words, null));
-  expect(blocked.walk!.steps).toBe(blocked.walk!.measured);
-  expect(blocked.walk!.to).toBeLessThan(blocked.seconds - 0.8);
+it("shows no hand beside the feet, whatever the shape of the drawing", () => {
+  for (const aspect of [9 / 16, 3 / 4, 1, 16 / 9]) {
+    const made = { ...walking("walkAwayAndStop"), aspect };
+    made.place = {
+      ...made.place,
+      figure: { ...place.figure!, from: [0.3, 1.5], to: [0.3, 0.95] },
+    };
+    const figure = made.place.figure!;
+    figure.from = fitWalk({ ...figure, from: [0.3, 1.5], aspect });
+    const { feet } = pageMoment(made, pageTimes(made).hops[0]!.from + 0.1);
+    expect(feet!.y / feet!.tall).toBeLessThanOrEqual(0.38);
+  }
+});
+
+it("goes on twice when someone does not stop, if the ground is free", () => {
+  const words = ["一二三四五六七八九", "一二三四五六七八九"];
+  const on = pageTimes(walking("walkAway", words));
+  expect(on.hops).toHaveLength(2);
+  expect(on.spots).toHaveLength(3);
+  expect(on.spots[2]![1]).toBeLessThan(0.8);
+  // At most two flashes in a second, and time to look at the person in between.
+  expect(on.hops[1]!.from - on.hops[0]!.to).toBeGreaterThan(1);
+  expect(on.seconds - on.hops[1]!.to).toBeGreaterThan(1);
+  for (const { from, to } of on.hops) expect(to - from).toBeGreaterThan(0.5);
+  const blocked = pageTimes(walking("walkAway", words, null));
+  expect(blocked.hops).toHaveLength(1);
+  expect(blocked.spots.at(-1)![1]).toBeCloseTo(0.8);
+});
+
+it("shows the mouth alone between two flashes, and then the person again", () => {
+  const made = alone();
+  const { closeUp, seconds, turns } = pageTimes(made);
+  const at = (t: number) => pageMoment(made, t);
+  expect(closeUp!.at).toBeGreaterThan(turns!);
+  expect(at(closeUp!.at - 0.1).closeUp!.shown).toBe(0);
+  expect(at(closeUp!.says).closeUp!.shown).toBe(1);
+  expect(at(closeUp!.ends + 0.2).closeUp).toMatchObject({ rests: 1, shown: 1 });
+  for (const cut of [closeUp!.at, closeUp!.until!])
+    expect(at(cut).flash).toBeGreaterThan(0.9);
+  expect(at(seconds).closeUp!.shown).toBe(0);
+  expect(at(seconds).person!.poses.at(-1)!.name).toBe("lookAside");
 });
 
 it("opens the mouth only while words appear, and rests afterwards", () => {
@@ -159,6 +232,6 @@ it("opens the mouth only while words appear, and rests afterwards", () => {
   expect(Math.max(...spoken)).toBe(1);
   expect(Math.min(...spoken)).toBe(0);
   expect(at(seconds)).toMatchObject({ speaks: 0, rests: 1, shown: 1 });
-  const silent = near({ near: { aspect: 0.48, speaks: false, mouth: 0.2 } });
+  const silent = near({ near: { aspect: 0.48, mouth: null, alone: false } });
   expect(pageMoment(silent, closeUp!.said - 0.3).closeUp!.speaks).toBe(0);
 });

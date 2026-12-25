@@ -15,7 +15,7 @@ import {
 } from "./timeline.js";
 
 /** Raised when the painting changes, so that clips made by an earlier painter are made again. */
-export const PERSON_PAINTER = 1;
+export const PERSON_PAINTER = 2;
 
 export type PersonShot = {
   page: PersonPage;
@@ -49,7 +49,11 @@ function stagePage(shot: PersonShot): StagePage {
       areas: page.place.areas,
       light: page.place.light,
       near: page.near &&
-        near && { panels: near.panels.length, mouth: near.mouth },
+        near && {
+          panels: near.panels.length,
+          mouth: near.mouth,
+          alone: page.near.alone,
+        },
       before: shot.before !== null,
     },
     pictures: {

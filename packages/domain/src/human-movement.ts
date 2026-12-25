@@ -1,13 +1,14 @@
 /**
  * What a human body can do, as numbers. A walk is given by where it starts and where it leads;
- * steps, tempo and duration follow from the body and the ground, so nobody glides.
+ * its steps follow from the body and the ground. A person seen whole only stands: the steps are
+ * seen near, on the feet alone, and then the person stands farther on.
  */
 import type { PicturePoint } from "./person-film";
 
 /** Height of the person in metres. */
 const BODY = 1.72;
-/** About 110 steps a minute, a calm walk. */
-export const STEP_SECONDS = 0.54;
+/** Time of a step when only the feet are seen. */
+export const STEP_SECONDS = 0.46;
 /** Length of a step as a share of the body height. */
 const STEP = { min: 0.36, usual: 0.41, max: 0.46 };
 /** Degrees the path may differ from where the body faces. */
@@ -19,6 +20,10 @@ const NEAREST = 0.5;
 export const WALK_STEPS = { min: 2, max: 9 };
 /** Height of a person who can still be followed, as a fraction of the drawing's height. */
 export const SMALLEST_PERSON = 0.08;
+/** Steps that are seen on the feet before the person stands somewhere else. */
+const SEEN = { min: 2, max: 3 };
+/** Steps someone who does not stop gets on within a page, when the ground allows it. */
+const ONWARD = 8;
 
 /** How the ground lies in a drawing. */
 export type Ground = {
@@ -50,10 +55,10 @@ export function personHeight(y: number, g: Pick<Ground, "horizon" | "scale">) {
   return g.scale * (y - g.horizon);
 }
 
-/** Whole steps and their duration, or why nobody walks like that. */
+/** Whole steps, or why nobody walks like that. */
 export function planWalk(
   walk: Walk,
-): { steps: number; seconds: number } | { problems: string[] } {
+): { steps: number } | { problems: string[] } {
   if (Math.min(walk.from[1], walk.to[1]) <= walk.horizon)
     return { problems: ["Both ends of a walk must lie below the horizon."] };
   const a = toGround(walk.from, walk);
@@ -75,9 +80,7 @@ export function planWalk(
     problems.push(
       `The walk takes ${steps} steps; ${WALK_STEPS.min} to ${WALK_STEPS.max} fit on a page.`,
     );
-  return problems.length
-    ? { problems }
-    : { steps, seconds: steps * STEP_SECONDS };
+  return problems.length ? { problems } : { steps };
 }
 
 /**
@@ -123,6 +126,8 @@ export function walkerAt(walk: Walk, progress: number): PicturePoint {
   );
 }
 
+const atSide = (x: number) => x < 0.04 || x > 0.96;
+
 /**
  * How many of the wanted steps someone who does not stop goes on beyond the end of `steps`, as far
  * as the free ground reaches and they can still be followed.
@@ -136,34 +141,61 @@ export function stepsBeyond(
   while (more < wanted) {
     const [x, y] = walkerAt(walk, (steps + more + 1) / steps);
     if (y < (walk.ahead ?? walk.to[1])) break;
-    if (x < 0.04 || x > 0.96 || personHeight(y, walk) < SMALLEST_PERSON) break;
+    if (atSide(x) || personHeight(y, walk) < SMALLEST_PERSON) break;
     more++;
   }
   return more;
 }
 
+/** Where someone stands one after the other, and the steps seen on the feet in between. */
+export type Stages = { spots: PicturePoint[]; seen: number[] };
+/**
+ * Divides a walk of `steps` into places to stand. It begins where the whole person is in the
+ * picture. Someone who stops goes on once; someone who walks on does so twice, beyond the measured
+ * end as far as the ground is free.
+ */
+export function stagesOf(
+  walk: Walk & { ahead: number | null },
+  steps: number,
+  goesOn: boolean,
+): Stages {
+  const at = (step: number) => walkerAt(walk, step / steps);
+  const seenWhole = ([x, y]: PicturePoint) =>
+    y <= 1 && !atSide(x) && personHeight(y, walk) <= 1;
+  let first = 0;
+  while (first < steps - SEEN.min && !seenWhole(at(first))) first++;
+  const last = goesOn
+    ? steps + stepsBeyond(walk, steps, Math.max(0, ONWARD - steps + first))
+    : steps;
+  const all = last - first;
+  if (goesOn && all >= 2 * SEEN.min)
+    return {
+      spots: [first, first + Math.ceil(all / 2), last].map(at),
+      seen: [SEEN.max, SEEN.min],
+    };
+  return {
+    spots: [first, last].map(at),
+    seen: [Math.min(SEEN.max, all)],
+  };
+}
+
 export type Gait = {
   pose: "walkA" | "walkB" | "stand";
-  /** Share of the walk that is done. */
-  progress: number;
-  /** Rise and sideways lean as shares of the body height. */
-  rise: number;
-  lean: number;
+  /** Steps that are done. */
+  gone: number;
+  /** -1 the body leans over the left foot, 1 over the right one. */
+  sway: number;
 };
-/**
- * One moment of a walk seen from behind. Each step has two drawings: the foot lands (body
- * lowest), then the legs pass each other (body highest). The body leans over the foot that
- * carries it, and moves on more slowly while a foot lands.
- */
+/** Share of a step after which the foot is down and the legs are together. */
+export const FOOT_DOWN = 0.62;
+/** One moment of the feet seen from behind. The ground passes more slowly while a foot lands. */
 export function gait(seconds: number, steps: number): Gait {
   const s = Math.min(steps, Math.max(0, seconds / STEP_SECONDS));
   const i = Math.min(steps - 1, Math.floor(s));
   const f = s - i;
-  const along = f < 0.5 ? f * 0.8 : 0.4 + (f - 0.5) * 1.2;
   return {
-    pose: f >= 0.5 ? "stand" : i % 2 ? "walkB" : "walkA",
-    progress: (i + along) / steps,
-    rise: 0.016 * Math.sin(Math.PI * f) ** 2,
-    lean: (i % 2 ? 1 : -1) * 0.01 * Math.sin(Math.PI * f),
+    pose: f > FOOT_DOWN ? "stand" : i % 2 ? "walkB" : "walkA",
+    gone: i + (f < 0.5 ? f * 0.7 : 0.35 + (f - 0.5) * 1.3),
+    sway: (i % 2 ? 1 : -1) * Math.sin(Math.PI * f),
   };
 }

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { pageTimes } from "@gen-story/infrastructure/motion";
 import { plain } from "./motion-project.fixture";
 import {
   measured,
@@ -212,6 +213,17 @@ describe("the film", () => {
     expect(shots.map((s) => s.before !== null)).toEqual([false, true, true]);
     expect(shots[1]!.page.place.figure!.to[1]).toBeCloseTo(1, 1);
     expect(shots[2]!.near!.panels).toHaveLength(3);
+    // The expression is hidden in this film, so the mouth is seen alone.
+    expect(shots[2]!.page.near).toMatchObject({ alone: true });
+    // The viewer sees where a walk begins, the feet, and where it ends.
+    const { hops } = pageTimes(shots[0]!.page);
+    const [first, feet, last] = f.renderer.stills.mock.calls
+      .filter(([s, times]) => s.page.index === 0 && times.length === 3)
+      .at(-1)![1] as [number, number, number];
+    expect(first).toBeLessThan(hops[0]!.from);
+    expect(feet).toBeGreaterThan(hops[0]!.from);
+    expect(feet).toBeLessThan(hops[0]!.to);
+    expect(last).toBeGreaterThan(hops[0]!.to);
     expect(f.join.mock.calls[0]![0].map((c) => `${Buffer.from(c)}`)).toEqual([
       "clip 1",
       "clip 2",
