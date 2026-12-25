@@ -35,7 +35,7 @@ The shaders, the arrival maps, the times, the colours and the sound design, for 
 - `flowFrom` (point, on `drawing`): Where the water comes from. Any point when there is no water.
 - `flowTo` (point, on `drawing`): Where it goes. Any other point when there is no water.
 - `swing` (areas, on `drawing`): What hangs and can swing: chimes, noren, flags, paper lanterns.
-- `lamps` (points, on `drawing`): Every lamp and lit window: x, y, glow radius, in lighting order. Only lamps that are lit in the photo.
+- `lamps` (points, on `drawing`): Every lamp and lit window: x, y, glow radius, in lighting order. Only where glowing lamps are what the photo is about; leave it empty for street lamps by day or at sunset.
 - `slip` (track, on `drawing`): Flight of the paper slip: seconds, x, y, size. It enters from outside the sheet at 0.6 s, crosses the free space of this photo and is at the focus at 5.4 s.
 
 ## Timeline

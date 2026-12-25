@@ -53,7 +53,7 @@
       "name": "lamps",
       "kind": "points",
       "picture": "drawing",
-      "meaning": "Every lamp and lit window: x, y, glow radius, in lighting order. Only lamps that are lit in the photo.",
+      "meaning": "Every lamp and lit window: x, y, glow radius, in lighting order. Only where glowing lamps are what the photo is about; leave it empty for street lamps by day or at sunset.",
       "values": [
         [58,607,70],
         [165,337,40],
