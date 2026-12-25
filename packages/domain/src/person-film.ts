@@ -128,6 +128,13 @@ export const POSES = [
   "lookAside",
 ] as const;
 export type PoseName = (typeof POSES)[number];
+export function eachPose<T>(
+  make: (name: PoseName, index: number) => T,
+): Record<PoseName, T> {
+  return Object.fromEntries(
+    POSES.map((name, i) => [name, make(name, i)]),
+  ) as Record<PoseName, T>;
+}
 /** Size of a drawing, and the point under the head on the ground, in its own pixels. */
 export type PoseShape = {
   width: number;
@@ -183,13 +190,35 @@ export type CloseUpPicture = {
   height: number;
   /** The part that differs, as fractions [left, top, right, bottom]; null for one drawing. */
   mouth: [number, number, number, number] | null;
+  /** False until it was looked at and found good. */
+  checked: boolean;
 };
-/** What the film is made of apart from the backgrounds, which are the piece's drawings. */
+/** The person as drawn for one film. */
 export type PersonCast = {
+  /** The person from four sides. */
   sheetKey: string;
-  poses: Record<PoseName, PoseShape & { key: string }>;
+  /** Null until they are drawn in the technique of the film. */
+  poses: Record<PoseName, PoseShape & { key: string }> | null;
 };
-export type PersonFilm = {
+/** Everything a film with a person is made of. */
+export type PersonWork = {
+  story: Story;
+  /** The drawn places, by picture name. */
+  drawings: Record<string, string>;
+  cast: PersonCast | null;
+  closeUp: CloseUpPicture | null;
+  /** One per page; a page whose photo or action changed is measured again. */
+  places: PagePlace[] | null;
+};
+/** A change that is prepared beside the film, which stays as it is until the change is done. */
+export type PendingChange = PersonWork & {
+  request: string;
+  /** What the AI says about it. */
+  reply: string;
+  /** What should be different in the place of a page. */
+  wishes: { page: number; wish: string }[];
+};
+export type PersonFilm = Omit<PersonWork, "story" | "drawings"> & {
   expression: FaceChoice;
   /** The saved person in this film; null until a new one is accepted. */
   character: string | null;
@@ -199,13 +228,9 @@ export type PersonFilm = {
   /** The same for the finished film. */
   seenAs: string | null;
   talk: { by: "creator" | "ai"; text: string }[];
-  cast: PersonCast | null;
-  closeUp: CloseUpPicture | null;
-  places: PagePlace[] | null;
   /** New images that may still be made without asking again. */
   imagesAllowed: number;
-  /** A change that needs new images and waits for the creator. */
-  pending: { request: string; story: Story; reply: string } | null;
+  pending: PendingChange | null;
 };
 export function newPersonFilm(
   expression: FaceChoice,
@@ -223,5 +248,49 @@ export function newPersonFilm(
     places: null,
     imagesAllowed: 0,
     pending: null,
+  };
+}
+
+/** Name of the drawing made from a photo. */
+export const placeName = (photo: number) => `photo${photo + 1}`;
+const closeUpPage = (story: Story) => story.pages.find((p) => p.closeUp);
+
+/** New images: how many are missing, and how many at most when some have to be drawn again. */
+export type ImageCount = { needed: number; max: number };
+const SPARES = { cast: 1, closeUp: 2 };
+export function missingImages(
+  work: Pick<PersonWork, "story" | "drawings" | "cast" | "closeUp">,
+  photos: number,
+): { cast: ImageCount; film: ImageCount } {
+  const cast = work.cast ? (work.cast.poses ? 0 : 1) : 2;
+  const near = closeUpPage(work.story) && !work.closeUp ? 1 : 0;
+  let places = 0;
+  for (let i = 0; i < photos; i++) if (!work.drawings[placeName(i)]) places++;
+  return {
+    cast: { needed: cast, max: cast && cast + SPARES.cast },
+    film: { needed: places + near, max: places + near * (1 + SPARES.closeUp) },
+  };
+}
+
+/** What can stay when the story changes. Everything that no longer fits is left out. */
+export function changedWork(work: PersonWork, story: Story): PersonWork {
+  const was = work.story;
+  const restyled = story.technique !== was.technique;
+  const recast = story.figure !== was.figure;
+  const near = (s: Story) => {
+    const page = closeUpPage(s);
+    return page ? `${page.photo} ${page.closeUp!.endsOn}` : "";
+  };
+  return {
+    story,
+    drawings: restyled ? {} : work.drawings,
+    cast: recast
+      ? null
+      : work.cast && restyled
+        ? { ...work.cast, poses: null }
+        : work.cast,
+    closeUp:
+      recast || restyled || near(story) !== near(was) ? null : work.closeUp,
+    places: restyled ? null : work.places,
   };
 }

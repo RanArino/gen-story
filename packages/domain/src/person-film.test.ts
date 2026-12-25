@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { storyProblems, type Story, type StoryPage } from "./person-film";
+import {
+  changedWork,
+  missingImages,
+  storyProblems,
+  type PersonCast,
+  type PersonWork,
+  type Story,
+  type StoryPage,
+} from "./person-film";
 
 const page = (change: Partial<StoryPage> = {}): StoryPage => ({
   photo: 0,
@@ -62,5 +70,67 @@ describe("storyProblems", () => {
     );
     const nobody = page({ action: "absent" });
     expect(said([nobody, nobody, nobody])).toMatch(/appears on no page/);
+  });
+});
+
+describe("what a person film still needs", () => {
+  const pages = [page(), page({ photo: 1 }), page()];
+  const near = { says: ["あ"], endsOn: "calm" };
+  const told = story([...pages.slice(0, 2), page({ closeUp: near })]);
+  const poses = {} as NonNullable<PersonCast["poses"]>;
+  const empty: PersonWork = {
+    story: told,
+    ...{ drawings: {}, cast: null, closeUp: null, places: null },
+  };
+  const done: PersonWork = {
+    story: told,
+    drawings: { photo1: "a.jpg", photo2: "b.jpg" },
+    cast: { sheetKey: "s.png", poses },
+    closeUp: {
+      ...{ way: "shown", panels: ["n"], width: 1, height: 2 },
+      ...{ mouth: null, checked: true },
+    },
+    places: [],
+  };
+
+  it("counts missing images and the spare ones", () => {
+    expect(missingImages(empty, 2)).toEqual({
+      cast: { needed: 2, max: 3 },
+      film: { needed: 3, max: 5 },
+    });
+    expect(missingImages({ ...empty, story: story(pages) }, 2).film).toEqual({
+      needed: 2,
+      max: 2,
+    });
+    expect(missingImages(done, 2)).toEqual({
+      cast: { needed: 0, max: 0 },
+      film: { needed: 0, max: 0 },
+    });
+  });
+
+  it("keeps every picture when only words or actions change", () => {
+    const other = story([
+      page({ action: "lookUp", words: [] }),
+      page({ photo: 1 }),
+      page({ closeUp: { says: ["い"], endsOn: "calm" } }),
+    ]);
+    expect(changedWork(done, other)).toEqual({ ...done, story: other });
+  });
+
+  it("asks for new pictures only where the change is seen", () => {
+    const needed = (change: Partial<Story>) => {
+      const counts = missingImages(
+        changedWork(done, { ...told, ...change }),
+        2,
+      );
+      return [counts.cast.needed, counts.film.needed];
+    };
+    expect(
+      needed({
+        pages: [page({ photo: 1, closeUp: near }), page(), page()],
+      }),
+    ).toEqual([0, 1]);
+    expect(needed({ figure: "a tall adult" })).toEqual([2, 1]);
+    expect(needed({ technique: "ink" })).toEqual([1, 3]);
   });
 });
