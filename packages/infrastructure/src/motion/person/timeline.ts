@@ -5,6 +5,8 @@ import {
   isWalk,
   personHeight,
   planWalk,
+  STEP_SECONDS,
+  stepsBeyond,
   walkerAt,
   type PagePlace,
   type PoseName,
@@ -196,7 +198,13 @@ export function pageLayout(page: PersonPage): PageLayout {
 export type PageTimes = {
   seconds: number;
   words: { at: number };
-  walk: { from: number; to: number; steps: number } | null;
+  walk: {
+    from: number;
+    to: number;
+    steps: number;
+    /** Steps as far as the measured end; someone who does not stop goes beyond it. */
+    measured: number;
+  } | null;
   /** The person leaves the plain standing pose. */
   turns: number | null;
   closeUp: { at: number; says: number; said: number; ends: number } | null;
@@ -213,18 +221,24 @@ export function pageTimes(page: PersonPage): PageTimes {
   let turns: number | null = null;
   if (isWalk(story.action) && place.figure?.from) {
     const { horizon, scale, from, to } = place.figure;
-    const plan = planWalk({
-      ...{ horizon, scale, from, to },
-      aspect: page.aspect,
-    });
+    const path = { horizon, scale, from, to, aspect: page.aspect };
+    const plan = planWalk(path);
     if ("problems" in plan) throw new Error(plan.problems.join(" "));
-    // Someone who goes on walking is still on the way when the page ends.
-    const begins =
-      story.action === "walkAway"
-        ? Math.max(start - 0.2, end - plan.seconds)
-        : start - 0.2;
-    walk = { from: begins, to: begins + plan.seconds, steps: plan.steps };
-    end = Math.max(end, walk.to + (story.action === "walkAway" ? 0 : 0.9));
+    const measured = plan.steps;
+    let steps = measured;
+    let begins = start - 0.2;
+    // Someone who goes on walking is on the way from the beginning to the end of the page.
+    const goesOn = story.action === "walkAway";
+    if (goesOn) {
+      const all = Math.ceil((end - begins) / STEP_SECONDS);
+      steps += stepsBeyond(path, steps, all - steps);
+      begins = Math.max(begins, end - steps * STEP_SECONDS);
+    }
+    walk = {
+      ...{ from: begins, to: begins + steps * STEP_SECONDS },
+      ...{ steps, measured },
+    };
+    end = Math.max(end, walk.to + (goesOn ? 0 : 0.9));
   } else if (story.action === "lookUp" || story.action === "lookAside") {
     turns = start + 1.1;
     end = Math.max(end, turns + 1.7);
@@ -304,7 +318,7 @@ export function pageMoment(
       walk && from
         ? walkerAt(
             { horizon, scale, aspect: page.aspect, from, to },
-            step ? step.progress : 1,
+            ((step ? step.progress : 1) * walk.steps) / walk.measured,
           )
         : to;
     const tall = personHeight(y, { horizon, scale }) * panel.height;

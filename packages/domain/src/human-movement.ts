@@ -15,6 +15,8 @@ const FACING = 25;
 /** Metres in front of the eye where a walk may begin. */
 const NEAREST = 0.5;
 export const WALK_STEPS = { min: 2, max: 9 };
+/** Height of a person who can still be followed, as a fraction of the drawing's height. */
+export const SMALLEST_PERSON = 0.08;
 
 /** How the ground lies in a drawing. */
 export type Ground = {
@@ -97,7 +99,10 @@ export function fitWalk(walk: Walk): PicturePoint {
   return start.z < NEAREST ? walk.from : toPicture(start, walk);
 }
 
-/** Where the feet are after a share of the walk. Equal steps look smaller far away. */
+/**
+ * Where the feet are after a share of the walk. Equal steps look smaller far away. More than 1 is
+ * farther on in the same line.
+ */
 export function walkerAt(walk: Walk, progress: number): PicturePoint {
   const a = toGround(walk.from, walk);
   const b = toGround(walk.to, walk);
@@ -105,6 +110,17 @@ export function walkerAt(walk: Walk, progress: number): PicturePoint {
     { x: a.x + (b.x - a.x) * progress, z: a.z + (b.z - a.z) * progress },
     walk,
   );
+}
+
+/** How many of the wanted steps someone who does not stop goes on beyond the end of `steps`. */
+export function stepsBeyond(walk: Walk, steps: number, wanted: number): number {
+  let more = 0;
+  while (more < wanted) {
+    const [x, y] = walkerAt(walk, (steps + more + 1) / steps);
+    if (x < 0.04 || x > 0.96 || personHeight(y, walk) < SMALLEST_PERSON) break;
+    more++;
+  }
+  return more;
 }
 
 export type Gait = {

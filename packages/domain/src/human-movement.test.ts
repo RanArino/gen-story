@@ -5,6 +5,8 @@ import {
   personHeight,
   planWalk,
   STEP_SECONDS,
+  SMALLEST_PERSON,
+  stepsBeyond,
   walkerAt,
   type Walk,
 } from "./human-movement";
@@ -54,6 +56,21 @@ describe("fitWalk", () => {
         expect(end[0]).toBeCloseTo(0.8);
         expect(end[1]).toBeCloseTo(0.8);
       }
+  });
+});
+
+describe("stepsBeyond", () => {
+  it("goes on in the same line until the person is too small or outside", () => {
+    const steps = 6;
+    const more = stepsBeyond(lane, steps, 4);
+    expect(more).toBe(4);
+    const all = stepsBeyond(lane, steps, 1000);
+    const height = (n: number) =>
+      personHeight(walkerAt(lane, (steps + n) / steps)[1], lane);
+    expect(height(all)).toBeGreaterThanOrEqual(SMALLEST_PERSON);
+    expect(height(all + 1)).toBeLessThan(SMALLEST_PERSON);
+    const aside: Walk = { ...lane, from: [0.5, 1.42], to: [0.94, 0.8] };
+    expect(stepsBeyond(aside, 2, 9)).toBe(0);
   });
 });
 

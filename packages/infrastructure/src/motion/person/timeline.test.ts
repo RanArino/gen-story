@@ -43,9 +43,9 @@ const near = (change: Partial<PersonPage> = {}) =>
 const overlap = (a: Box, b: Box) =>
   Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left) > 1 &&
   Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top) > 1;
-const walking = (action: "walkAway" | "walkAwayAndStop") =>
+const walking = (action: "walkAway" | "walkAwayAndStop", words = ["一二三"]) =>
   page({
-    story: { action, words: ["一二三"], closeUp: null },
+    story: { action, words, closeUp: null },
     place: {
       ...place,
       figure: { horizon: 0.52, scale: 1.02, from: [0.8, 1.42], to: [0.8, 0.8] },
@@ -115,9 +115,23 @@ it("walks with steps that are heard when a foot lands", () => {
   expect(at(seconds).poses.at(-1)!.name).toBe("stand");
   const steps = pageScore(stops).sounds.filter((s) => s.voice === "step");
   expect(steps).toHaveLength(walk!.steps);
-  // Someone who walks on is still on the way when the page ends.
-  const on = walking("walkAway");
-  expect(pageTimes(on).walk!.to).toBeCloseTo(pageTimes(on).seconds, 6);
+});
+
+it("shows someone who walks on from the beginning to the end of the page", () => {
+  const on = walking("walkAway", ["一二三四五六七八九", "一二三四五六七八九"]);
+  const { walk, seconds } = pageTimes(on);
+  expect(walk!.steps).toBeGreaterThan(walk!.measured);
+  expect(walk!.from).toBeLessThan(1);
+  expect(walk!.to).toBeCloseTo(seconds, 6);
+  const at = (t: number) => pageMoment(on, t).person!;
+  // Beyond the measured end, but as fast as before and never standing.
+  const { height } = pageLayout(on).panel;
+  expect(at(seconds - 0.05).y).toBeLessThan(0.8 * height);
+  const names = Array.from(
+    { length: 60 },
+    (_, i) => at(2 + i / 30).poses.at(-1)!.name,
+  );
+  expect(new Set(names)).toEqual(new Set(["walkA", "walkB", "stand"]));
 });
 
 it("opens the mouth only while words appear, and rests afterwards", () => {
