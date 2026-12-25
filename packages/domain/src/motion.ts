@@ -2,6 +2,10 @@
  * A motion is a short film described as data: drawings, when each part of a drawing appears,
  * shaders and sounds. Everything that depends on a particular photo lives in `params`
  * (the placement). The rest never changes when a motion is reused on other photos.
+ *
+ * A repeatable motion carries one photo and starts from the photo before it. A film repeats it
+ * for every photo, so the whole film has one style, one timing and one sound, and only the
+ * placement differs from photo to photo.
  */
 export const MOTION_PARAM_KINDS = [
   "cue", // [[seconds]]
@@ -21,11 +25,17 @@ export type MotionParam = {
   picture: string | null;
   /** What to look for in a new photo. */
   meaning: string;
+  /**
+   * Short name shown to the creator when this is something of the photo that moves and that a
+   * film can do without (leaves, water, lamps). Its values may be empty.
+   */
+  part?: string | null;
   values: number[][];
 };
 export type MotionPicture = {
   name: string;
-  source: "drawing" | "photo";
+  /** `before` is what the film shows when this photo's turn comes: the last photo, or paper. */
+  source: "drawing" | "photo" | "before";
   /** Index into the chosen photos. */
   photo: number;
   /** What to draw; null for a photo. */
@@ -115,7 +125,10 @@ export type MotionSound = {
   rate: number;
   echo: number;
   shape: (typeof MOTION_SOUND_SHAPES)[number];
-  /** One event per entry of this `points`/`paths` param, panned to its place. */
+  /**
+   * One event per entry of this `points`/`paths` param, panned to its place. With an `areas`
+   * param the sound plays as usual, but only when the photo has such an area.
+   */
   each: string | null;
   repeat: number;
   over: number;
@@ -144,7 +157,10 @@ export type Motion = {
 };
 
 export const MOTION_LIMITS = {
+  /** Photos inside one motion that is not repeatable. */
   photos: 3,
+  /** Photos in a film that repeats one motion. */
+  filmPhotos: 12,
   pictures: 8,
   params: 60,
   rows: 64,
@@ -155,6 +171,16 @@ export const MOTION_LIMITS = {
   minSeconds: 6,
   maxSeconds: 24,
 } as const;
+
+/** The pictures of every repeatable motion. */
+export const REPEATABLE_PICTURES = [
+  { name: "earlier", source: "before" },
+  { name: "drawing", source: "drawing" },
+  { name: "photo", source: "photo" },
+] as const;
+export function isRepeatable(m: Pick<Motion, "pictures">): boolean {
+  return m.pictures.some((p) => p.source === "before");
+}
 
 const NAME = /^[a-z][A-Za-z0-9]{0,23}$/;
 export function motionSize(format: Motion["format"]) {
@@ -270,7 +296,31 @@ export function motionProblems(m: Motion, photoCount?: number): string[] {
     out.push(
       "The film must end on one of the real photos, so one picture needs source photo.",
     );
+  if (isRepeatable(m)) {
+    if (m.seconds > 12)
+      out.push("A motion that is repeated takes 6 to 12 seconds.");
+    const shape = (list: readonly { name: string; source: string }[]) =>
+      list.map((p) => `${p.name} (${p.source})`).join(", ");
+    if (shape(m.pictures) !== shape(REPEATABLE_PICTURES))
+      out.push(`pictures must be exactly ${shape(REPEATABLE_PICTURES)}.`);
+    need("focus", ["point"], "The creator's marker");
+    need("strength", ["number"], "The creator's strength setting");
+    if (params.get("strength")?.picture != null)
+      out.push(
+        'Param "strength" belongs to the whole film; its picture is null.',
+      );
+    if (params.get("focus")?.picture === null)
+      out.push('Param "focus" is measured on the drawing.');
+  }
   for (const p of m.params) {
+    if (p.part && p.kind !== "areas" && p.kind !== "points")
+      out.push(
+        `Param "${p.name}" has a part name, so it must be areas or points.`,
+      );
+    if (p.part && m.maps.some((map) => map.drops === p.name))
+      out.push(
+        `Param "${p.name}" can be switched off, so no map may start from it.`,
+      );
     const problem = rowProblem(p);
     if (problem) out.push(problem);
     else if (
@@ -289,7 +339,7 @@ export function motionProblems(m: Motion, photoCount?: number): string[] {
       out.push(`${where} uses unknown picture "${map.picture}".`);
     if (map.kind === "wash") {
       if (map.drops === null) out.push(`${where} needs drops.`);
-      need(map.drops, ["points"], where);
+      need(map.drops, ["points", "point"], where);
       if (map.drops !== null && params.get(map.drops)?.values.length === 0)
         out.push(`${where} needs at least one drop.`);
     }
@@ -336,7 +386,7 @@ export function motionProblems(m: Motion, photoCount?: number): string[] {
   m.sounds.forEach((s, i) => {
     const where = `Sound ${i + 1} (${s.voice})`;
     need(s.at, ["cue"], where);
-    need(s.each, ["points", "paths"], where);
+    need(s.each, ["points", "paths", "areas"], where);
     if (
       !(
         s.gain >= 0 &&
@@ -395,6 +445,91 @@ export function motionCore(m: Motion) {
   return { common: m.common, passes: m.passes, maps: m.maps, sounds: m.sounds };
 }
 
+/** Small changes a person makes after the AI has decided. 1 and null leave its choice. */
+export type MotionSettings = { strength: number; length: number };
+export type MotionAdjust = MotionSettings & {
+  focus: [x: number, y: number] | null;
+  /** Names of the params whose part stays still. */
+  off: string[];
+};
+/** One photo's turn in a film that repeats a motion. */
+export type MotionScene = {
+  /** The drawing in the plan that belongs to this photo. */
+  picture: string;
+  /** What the AI took as the point to move from, and what differs here, in its words. */
+  anchor: string;
+  variation: string;
+  params: MotionPlacement["params"];
+  adjust: MotionAdjust;
+  /** The rendered scene, used again while nothing in it changes. */
+  clip: { hash: string; videoKey: string; posterKey: string } | null;
+};
+export const NO_ADJUST: MotionAdjust = {
+  strength: 1,
+  length: 1,
+  focus: null,
+  off: [],
+};
+export const MOTION_ADJUST_RANGE = {
+  strength: [0, 2],
+  length: [0.6, 1.6],
+} as const;
+
+const isPlaced = (p: MotionParam) => p.picture !== null || p.kind === "track";
+/**
+ * One film has one timing, one palette and one sound, so a photo may only bring its own
+ * measurements, and it must bring all of them.
+ */
+export function scenePlacementProblems(
+  film: Motion,
+  params: MotionPlacement["params"],
+): string[] {
+  const given = new Set(params.map((p) => p.name));
+  const own = new Map(film.params.map((p) => [p.name, p]));
+  const out: string[] = [];
+  for (const name of given) {
+    const p = own.get(name);
+    if (!p) out.push(`Unknown param "${name}".`);
+    else if (!isPlaced(p))
+      out.push(
+        `Param "${name}" is the same for the whole film and cannot change for one photo.`,
+      );
+  }
+  for (const p of film.params)
+    if (isPlaced(p) && !given.has(p.name))
+      out.push(`Param "${p.name}" is missing. Measure it on this photo.`);
+  const { width, height } = motionSize(film.format);
+  const [x, y] = params.find((p) => p.name === "focus")?.values[0] ?? [0, 0];
+  if (!(x! >= 0 && x! <= width && y! >= 0 && y! <= height))
+    out.push("The focus is outside the picture.");
+  return out;
+}
+/** The film's motion on one photo, with the creator's adjustments, and how long it takes. */
+export function sceneMotion(
+  film: Motion,
+  scene: Pick<MotionScene, "params" | "adjust">,
+  settings: MotionSettings,
+): { motion: Motion; seconds: number } {
+  const { adjust } = scene;
+  const placed = applyPlacement(film, scene, []);
+  return {
+    motion: {
+      ...placed,
+      params: placed.params.map((p) => {
+        if (p.name === "strength")
+          return {
+            ...p,
+            values: [[p.values[0]![0]! * settings.strength * adjust.strength]],
+          };
+        if (p.name === "focus" && adjust.focus)
+          return { ...p, values: [[...adjust.focus]] };
+        return p.part && adjust.off.includes(p.name) ? { ...p, values: [] } : p;
+      }),
+    },
+    seconds: film.seconds * settings.length * adjust.length,
+  };
+}
+
 export const MOTION_PIECE_STATES = [
   "planning",
   "planned",
@@ -419,6 +554,8 @@ export type MotionPlan = {
   motion: string;
   sound: string;
   pictures: MotionPicture[];
+  /** What the AI intends for each photo, in order; null for a motion that is not repeated. */
+  scenes: { anchor: string; variation: string }[] | null;
 };
 export type MotionPiece = {
   id: string;
@@ -440,6 +577,9 @@ export type MotionPiece = {
   drawings: Record<string, string>;
   imagesMade: number;
   motion: Motion | null;
+  /** One per photo when the film repeats its motion, otherwise null. */
+  scenes: MotionScene[] | null;
+  settings: MotionSettings;
   /** What the AI still sees as weak after its last allowed correction. */
   remarks: string | null;
   /** Requested change waiting to be applied. */

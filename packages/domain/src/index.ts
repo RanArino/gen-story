@@ -295,6 +295,12 @@ export {
   motionCore,
   motionProblems,
   motionSize,
+  isRepeatable,
+  MOTION_ADJUST_RANGE,
+  NO_ADJUST,
+  REPEATABLE_PICTURES,
+  sceneMotion,
+  scenePlacementProblems,
 } from "./motion";
 export type {
   Motion,
@@ -307,4 +313,7 @@ export type {
   MotionPlan,
   MotionSound,
   MotionStart,
+  MotionAdjust,
+  MotionScene,
+  MotionSettings,
 } from "./motion";
