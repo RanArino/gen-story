@@ -12,6 +12,8 @@ export const STEP_SECONDS = 0.54;
 const STEP = { min: 0.36, usual: 0.41, max: 0.46 };
 /** Degrees the path may differ from where the body faces. */
 const FACING = 25;
+/** Degrees beyond that by which a measured path may be wrong and is corrected. */
+const TURNED = 15;
 /** Metres in front of the eye where a walk may begin. */
 const NEAREST = 0.5;
 export const WALK_STEPS = { min: 2, max: 9 };
@@ -80,7 +82,8 @@ export function planWalk(
 
 /**
  * Moves the start along its own path so that the walk is made of whole, usual steps. The end is
- * what was measured and stays. A path that is impossible for another reason is left as it is.
+ * what was measured and stays. A path that leads a little too much to the side is turned; one
+ * that is impossible for another reason is left as it is.
  */
 export function fitWalk(walk: Walk): PicturePoint {
   if (Math.min(walk.from[1], walk.to[1]) <= walk.horizon) return walk.from;
@@ -89,7 +92,15 @@ export function fitWalk(walk: Walk): PicturePoint {
   const metres = Math.hypot(b.x - a.x, b.z - a.z);
   if (metres < 0.01) return walk.from;
   const step = BODY * STEP.usual;
-  const [dx, dz] = [(a.x - b.x) / metres, (a.z - b.z) / metres];
+  const aside = (Math.atan2(a.x - b.x, b.z - a.z) * 180) / Math.PI;
+  const turned =
+    Math.abs(aside) > FACING && Math.abs(aside) <= FACING + TURNED
+      ? Math.sign(aside) * (FACING - 1)
+      : aside;
+  const [dx, dz] = [
+    Math.sin((turned * Math.PI) / 180),
+    -Math.cos((turned * Math.PI) / 180),
+  ];
   let steps = Math.min(
     WALK_STEPS.max,
     Math.max(WALK_STEPS.min, Math.round(metres / step)),

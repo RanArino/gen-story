@@ -57,6 +57,19 @@ describe("fitWalk", () => {
         expect(end[1]).toBeCloseTo(0.8);
       }
   });
+
+  it("turns a path that leads a little too far to the side", () => {
+    const start = (x: number): Walk => {
+      const rough: Walk = { ...lane, from: [x, 1.42], to: [0.5, 0.8] };
+      return { ...rough, from: fitWalk(rough) };
+    };
+    expect(problems(start(0.5))).toBe("");
+    expect(problems({ ...lane, from: [-0.6, 1.42], to: [0.5, 0.8] })).toMatch(
+      /sideways/,
+    );
+    expect(problems(start(-0.6))).toBe("");
+    expect(problems(start(-1.5))).toMatch(/sideways/);
+  });
 });
 
 describe("stepsBeyond", () => {
