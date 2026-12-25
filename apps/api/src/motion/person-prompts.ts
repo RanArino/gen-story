@@ -93,8 +93,10 @@ ${QUESTION}`;
 const DOES: Record<PersonAction, string> = {
   absent: "nobody is there",
   stand: "a person stands still, seen from behind",
-  walkAway: "a person walks away from us",
-  walkAwayAndStop: "a person walks away from us and stops",
+  walkAway:
+    "a person seen from behind goes on, away from us: we see their feet walk, then they stand farther on, and again",
+  walkAwayAndStop:
+    "a person seen from behind goes on, away from us, once: we see their feet walk, then they stand farther on and stay",
   lookUp: "a person, seen from behind, stops and looks up",
   lookAside: "a person, seen from behind, turns the head aside",
 };
@@ -165,7 +167,7 @@ ${JSON.stringify(input.story)}
 ${input.seenAs ? `Someone who watched the film once said: ${JSON.stringify(input.seenAs)}\n` : ""}${input.talk.length ? `The conversation so far:\n${input.talk.map((t) => `- ${t.by === "ai" ? "you" : "creator"}: ${t.text}`).join("\n")}\n` : ""}
 The creator now says: ${JSON.stringify(input.request)}
 
-Return the complete story with that change and nothing else changed. Words and actions cost nothing. New pictures cost the creator money: "technique", "figure", the page and photo of the "closeUp" and its "endsOn" stay word for word unless the creator's wish cannot be met otherwise.
+Return the complete story with that change and nothing else changed. Words and actions cost nothing. New pictures cost the creator money: "technique", "figure", the page and photo of the "closeUp" and its "endsOn" stay word for word unless the creator's wish cannot be met otherwise. A person seen whole only stands; steps are always shown on the feet alone. If the creator asks for more movement than the actions have, say in "said" that it cannot be done.
 
 "places": pages (counted from 0) whose picture should be arranged differently although the story stays: where the person stands or walks, their size, the light on them, what moves in the picture. "wish" says in English what should be different there. Otherwise an empty list.
 "said" tells the creator in one Japanese sentence what will be different in the film (「…にします。」; it is not made yet), or why it cannot be done. ${PAGE_NAMES} If their wish is unclear, change nothing and ask.
@@ -226,7 +228,7 @@ export function posesPrompt(
   wish: string | null,
   correction: string,
 ): string {
-  return `Image 1 is the approved character sheet of an invented person. Draw exactly this person again. Keep hair, clothes, colours, everything they carry, body proportions and the drawing technique unchanged. Do not redesign them.
+  return `Image 1 is the approved character sheet of an invented person. Draw exactly this person again. In the walking poses the shoes, the hem and the legs are later seen alone and very large: draw them as carefully as the head. Keep hair, clothes, colours, everything they carry, body proportions and the drawing technique unchanged. Do not redesign them.
 The person: ${figure}
 Technique: ${technique}
 ${wished(wish)}${correction ? `\nAn earlier attempt was refused: ${correction}\n` : ""}
@@ -353,7 +355,7 @@ export function measurePrompt(input: {
   before: unknown;
 }): string {
   const { story, index, size, wish, before } = input;
-  return `You prepare one page of a short drawn film. An invented person is laid into a drawn place and moves there, seen from behind. Image 1 is the drawing with a coordinate grid, image 2 the same drawing without it. It is ${size.width} wide and ${size.height} high; every position is in these pixels, y grows downwards.
+  return `You prepare one page of a short drawn film. An invented person is laid into a drawn place and stands there, seen from behind. When they go on, the film shows their feet near and then the person standing farther along the path. Image 1 is the drawing with a coordinate grid, image 2 the same drawing without it. It is ${size.width} wide and ${size.height} high; every position is in these pixels, y grows downwards.
 
 The film tells: ${story.message}
 On this page: ${seenOn(story, index)}.
@@ -363,7 +365,7 @@ ${MEASURE}`;
 }
 
 export function reviewPagesPrompt(story: Story, now: unknown[]): string {
-  return `You check a short drawn film before its creator sees it. For every page there are two images: four frames in order, and the drawing at the end of the page with a coordinate grid.
+  return `You check a short drawn film before its creator sees it. For every page there are two images: four frames in order, and the drawing with the person where they end up, with a coordinate grid. A person seen whole stands still. Steps are shown on the feet alone and speech on the mouth or the face, which then fill the panel; that is intended.
 
 What should be seen:
 ${story.pages.map((_, i) => `- Page ${i}: ${seenOn(story, i)}.`).join("\n")}
@@ -373,7 +375,7 @@ ${now.map((n) => JSON.stringify(n)).join("\n")}
 
 ${personGuide("MOVEMENT.md")}
 
-Look for what a viewer would notice: the person floats, stands in a wall, hedge, water or on a rail, is as tall as a house or as small as a child, is lit unlike the place, covers what the page is about, or walks through something; houses, people or signs that ripple because an outline reaches over them.
+Look for what a viewer would notice: the person floats, stands in a wall, hedge, water or on a rail, is as tall as a house or as small as a child, is lit unlike the place, covers what the page is about, or ends up behind something they cannot have walked through; houses, people or signs that ripple because an outline reaches over them.
 
 "pages" holds only the pages that have to be measured again, each with "fault" in one English sentence and the complete new "measured":
 ${MEASURE}
@@ -381,7 +383,7 @@ Return an empty list when a viewer would accept every page. "remarks" says in on
 }
 
 export function viewerPrompt(pages: number): string {
-  return `You see a short drawn film for the first time, once. There is one image for each of its ${pages} pages, in order, with an early and a late moment of the page side by side. Vertical words are read from right to left.
+  return `You see a short drawn film for the first time, once. There is one image for each of its ${pages} pages, in order, with three moments of the page side by side, from left to right. Vertical words are read from right to left.
 
 "tells": what does this film tell? One plain Japanese sentence within 60 characters, as you would tell a friend. Say what you really understood, not what the author may have hoped. If it is unclear who or what is meant, say that.`;
 }

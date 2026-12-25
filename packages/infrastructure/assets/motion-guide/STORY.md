@@ -15,7 +15,8 @@ One thread runs through all pages: one wish, one discovery or one change. Not tw
 
 - Invented. Never a likeness of a real person, of anyone in the photos, or of a known character. An adult unless the creator asks otherwise.
 - Ordinary clothes that suit the places, with one or two marks that make them easy to recognise from behind (hair, bag, colour of a coat).
-- Seen from behind, except in a close-up. What they can do is limited: `stand`, `walkAway` (still walking when the page ends), `walkAwayAndStop`, `lookUp`, `lookAside`. They cannot pick up, sit, run, turn round or meet another figure.
+- Seen from behind, except in a close-up. What they can do is limited: `stand`, `walkAway` (goes on and on), `walkAwayAndStop` (goes on once and stays), `lookUp`, `lookAside`. They cannot pick up, sit, run, turn round or meet another figure.
+- Seen whole they are almost still. Their steps are seen on the feet alone, and then they stand farther on; so never let the story depend on watching the whole person walk.
 - `absent` is a page with the place alone. Use it when absence says something.
 - At most one page has a `closeUp`, where the person is near and usually speaks. Put it where the film turns or ends.
 
