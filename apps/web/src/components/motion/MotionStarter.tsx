@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import type {
   MotionRealPhotosDto,
   PhotoAssetDto,
+  SavedCharacterDto,
   SavedMotionDto,
 } from "@gen-story/shared";
 import { apiUrl } from "../../lib/api-client";
@@ -26,18 +27,22 @@ export type PersonDraft = {
   photoIds: string[];
   line: string;
   expression: "show" | "hide";
+  /** A saved person, or null for a new one. */
+  character: string | null;
 };
 export type MotionDraft = PlaceDraft | PersonDraft;
 const MAX_PHOTOS = { place: 12, person: 5 };
 
 export function MotionStarter({
   motions,
+  characters,
   photos,
   locked,
   busy,
   onStart,
 }: {
   motions: SavedMotionDto[];
+  characters: SavedCharacterDto[];
   photos: PhotoAssetDto[];
   locked: boolean;
   busy: boolean;
@@ -47,6 +52,7 @@ export function MotionStarter({
   const [mode, setMode] = useState<MotionDraft["mode"]>("place");
   const [expression, setExpression] =
     useState<PersonDraft["expression"]>("show");
+  const [character, setCharacter] = useState<string | null>(null);
   const [start, setStart] = useState<PlaceDraft["start"]>("new");
   const [from, setFrom] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
@@ -88,7 +94,7 @@ export function MotionStarter({
     setSending(true);
     const photoIds = chosen;
     const draft: MotionDraft = person
-      ? { mode, photoIds, line, expression }
+      ? { mode, photoIds, line, expression, character }
       : { mode, start, from, photoIds, line, realPhotos };
     if (await onStart(draft)) {
       setChosen([]);
@@ -239,6 +245,39 @@ export function MotionStarter({
           })}
         </div>
       </fieldset>
+
+      {person && (
+        <fieldset className={styles.modes}>
+          <legend>{t("person.chooseCharacter")}</legend>
+          {[null, ...characters].map((saved) => (
+            <label key={saved?.slug ?? ""}>
+              <input
+                type="radio"
+                name="motion-character"
+                checked={character === (saved?.slug ?? null)}
+                onChange={() => setCharacter(saved?.slug ?? null)}
+              />
+              {saved ? (
+                <>
+                  <img
+                    src={apiUrl(saved.sheetUrl)}
+                    alt=""
+                    loading="lazy"
+                    width={1536}
+                    height={1024}
+                  />
+                  <span>{saved.who}</span>
+                </>
+              ) : (
+                <>
+                  <strong>{t("person.newCharacter")}</strong>
+                  <span>{t("person.newCharacterHint")}</span>
+                </>
+              )}
+            </label>
+          ))}
+        </fieldset>
+      )}
 
       {person ? (
         <fieldset className={styles.realPhotos}>

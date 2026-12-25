@@ -103,6 +103,7 @@ export function MotionPage({ projectId }: { projectId: string }) {
         {studio && (
           <MotionStarter
             motions={studio.motions}
+            characters={studio.characters}
             photos={photos}
             locked={busy || !studio.ready}
             busy={busy}

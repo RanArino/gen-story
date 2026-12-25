@@ -1341,7 +1341,11 @@
       "draw": "Drawing (a few minutes per picture)",
       "write": "Building the motion and sound (can take over ten minutes)",
       "check": "Checking real frames and correcting",
-      "render": "Exporting the video"
+      "render": "Exporting the video",
+      "draw-person": "Drawing the person (a few minutes)",
+      "draw-near": "Drawing the near picture (a few minutes)",
+      "measure": "Finding where the person stands and how large (a few minutes)",
+      "watch": "Watching the film as a first-time viewer"
     },
     "stop": "Stop",
     "stopping": "Stopping. A picture that is being drawn is kept when it is finished.",
@@ -1408,7 +1412,7 @@
       },
       "choosePhotos": "1. Choose photos (1 to {max})",
       "photosHint": "The photos are the places of the story. It has 3 to 5 pages and uses every photo you choose, in the order the story needs.",
-      "chooseExpression": "2. The face",
+      "chooseExpression": "3. The face",
       "expression": {
         "show": "Show the expression",
         "hide": "Hide the expression"
@@ -1417,7 +1421,7 @@
         "show": "When the person is near, eyes and mouth are drawn.",
         "hide": "The eyes are never seen; the mouth or the posture tells. The AI chooses a way that suits the drawing, and it is drawn that way from the start."
       },
-      "line": "3. What it should tell (optional)",
+      "line": "4. What it should tell (optional)",
       "linePlaceholder": "For example: at last they meet the one who always walked ahead",
       "askStory": "Ask for a story",
       "step": {
@@ -1450,7 +1454,43 @@
       "answer": "What is wrong or missing",
       "answerPlaceholder": "For example: let them not meet in the end",
       "sendAnswer": "Send and change the story",
-      "changeFailed": "The change could not be made. Everything is as it was."
+      "changeFailed": "The change could not be made. Everything is as it was.",
+      "chooseCharacter": "2. The person",
+      "newCharacter": "Someone new",
+      "newCharacterHint": "The AI invents them for the story. Once you accept them they are saved, and you can choose them for the next film.",
+      "images": {
+        "none": "no new images",
+        "exact": "{needed, plural, one {# new image} other {# new images}}",
+        "range": "{needed, plural, one {# new image} other {# new images}}, at most {max}"
+      },
+      "place": "The picture of place {number}",
+      "approveStory": "Draw the person for this story ({images})",
+      "approveStoryHint": "After you accept the person, the places and the near picture are drawn ({images} then). New images use your Codex allowance.",
+      "approveFilm": "Make this film ({images})",
+      "sheet": "Drawing sheet of the person: {who}",
+      "moves": "How they move",
+      "move": {
+        "stand": "Stands",
+        "walk": "Walks",
+        "lookUp": "Looks up",
+        "lookAside": "Looks aside"
+      },
+      "approveCast": "Make the film with this person ({images})",
+      "approveCastHint": "They are saved, and you can choose them for the next film.",
+      "redraw": "What should be drawn differently",
+      "redrawPlaceholder": "For example: a slightly brighter navy jacket",
+      "sendRedraw": "Draw the person again ({images})",
+      "savedPerson": "Saved. You can choose them for the next film.",
+      "seenAs": "What someone took from the film, seeing it for the first time",
+      "pages": "The story",
+      "change": "What you noticed while watching",
+      "changePlaceholder": "For example: let the last page stay silent a little longer",
+      "changeHint": "Changes to words, movement or order need no new images. When a change does, you see how many before you decide.",
+      "pending": "A change waiting for you",
+      "applyPending": "Make this change ({images})",
+      "declinePending": "Leave it as it is",
+      "continue": "Continue ({images})",
+      "existingHint": "You can use pictures made earlier for the places. If somebody is already drawn in one, they stay in the film."
     }
   }
 }

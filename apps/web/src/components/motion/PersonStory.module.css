@@ -1,6 +1,6 @@
 .story {
   display: grid;
-  gap: 20px;
+  gap: 16px;
   min-width: 0;
   font-size: 14px;
   line-height: 1.7;
@@ -93,12 +93,42 @@
   color: #536b5c;
   font-weight: 700;
 }
-.facts .heard {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0;
+.heard {
   padding: 12px 14px;
   border-radius: 8px;
   background: #f0f5f1;
+}
+.heard dt {
+  color: #536b5c;
+  font-size: 13px;
+  font-weight: 700;
+}
+.saved {
+  display: block;
+  color: #536b5c;
+  font-size: 13px;
+}
+.folded > summary {
+  margin-bottom: 14px;
+  color: #294f3d;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* A change that waits beside the finished film */
+.pending {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid #294f3d;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.pending h4,
+.pending p {
+  margin: 0;
 }
 
 /* The conversation */
@@ -141,6 +171,11 @@
   gap: 8px;
   width: 100%;
   font-weight: 700;
+}
+.talk .hint {
+  margin: 0;
+  color: #5a6a7e;
+  font-size: 13px;
 }
 .talk textarea {
   box-sizing: border-box;

@@ -17,8 +17,9 @@ import {
   reviseMotion,
 } from "../../lib/api-client";
 import { storageKeyToUrl } from "../../lib/image-url";
+import { DrawingChoice, type ChosenDrawings } from "./DrawingChoice";
 import { MotionFilm } from "./MotionFilm";
-import { PersonStory } from "./PersonStory";
+import { PersonFilm, useImageCount } from "./PersonFilm";
 import styles from "./Motion.module.css";
 
 const STEPS = {
@@ -46,7 +47,7 @@ export function MotionPiece({
   const t = useTranslations("motion");
   const [sending, setSending] = useState(false);
   const [change, setChange] = useState("");
-  const [existing, setExisting] = useState<Record<string, string>>({});
+  const [existing, setExisting] = useState<ChosenDrawings>({});
   const removeRef = useRef<HTMLDialogElement>(null);
   const { plan, progress } = piece;
   const off = locked || sending;
@@ -64,16 +65,24 @@ export function MotionPiece({
   const newImages =
     plan?.drawings.filter((d) => !d.imageUrl && !existing[d.name]).length ?? 0;
   const title = plan?.title ?? t("untitled");
+  const imageCount = useImageCount();
+  const stateText = (state: MotionPieceDto["state"]) =>
+    piece.person && (state === "planning" || state === "planned")
+      ? t(`person.state.${state}`)
+      : t(`state.${state}`);
+  /** What continuing a stopped film with a person may draw. */
+  const left = piece.person?.images;
+  const more = left && {
+    needed: left.cast.needed + left.film.needed,
+    max: left.cast.max + left.film.max,
+  };
 
   return (
     <details className={styles.piece} open={open || progress !== null}>
       <summary>
         <strong>{title}</strong>
         <span className={styles.badge} data-state={piece.state}>
-          {piece.person &&
-          (piece.state === "planning" || piece.state === "planned")
-            ? t(`person.state.${piece.state}`)
-            : t(`state.${piece.state}`)}
+          {stateText(piece.state)}
         </span>
         <small>
           {piece.person
@@ -154,13 +163,14 @@ export function MotionPiece({
           )}
 
           {piece.person && (
-            <PersonStory
+            <PersonFilm
+              // A new story may need other pictures, so earlier choices are dropped.
+              key={piece.state}
+              projectId={projectId}
               piece={piece}
               photoUrl={photoUrl}
               disabled={off}
-              onSay={(text) =>
-                run(() => reviseMotion(projectId, piece.id, text))
-              }
+              run={run}
             />
           )}
 
@@ -177,53 +187,16 @@ export function MotionPiece({
 
           {piece.state === "planned" && plan && !piece.person && (
             <>
-              {plan.drawings.map((d, i) => (
-                <fieldset key={d.name} className={styles.drawing}>
-                  <legend>{t("drawing", { number: i + 1 })}</legend>
-                  {d.anchor && (
-                    <p className={styles.intent}>
-                      <strong>{t("film.anchor")}</strong> {d.anchor}
-                      <br />
-                      <strong>{t("film.variation")}</strong> {d.variation}
-                    </p>
-                  )}
-                  <img
-                    src={photoUrl(d.photoId)}
-                    alt={t("fromPhoto")}
-                    width={72}
-                    height={96}
-                  />
-                  <label className={styles.option}>
-                    <input
-                      type="radio"
-                      name={`${piece.id}-${d.name}`}
-                      checked={!existing[d.name]}
-                      onChange={() =>
-                        setExisting(({ [d.name]: _, ...rest }) => rest)
-                      }
-                    />
-                    {t("drawNew")}
-                  </label>
-                  {d.existing.map((image) => (
-                    <label key={image.id} className={styles.option}>
-                      <input
-                        type="radio"
-                        name={`${piece.id}-${d.name}`}
-                        checked={existing[d.name] === image.id}
-                        onChange={() =>
-                          setExisting((e) => ({ ...e, [d.name]: image.id }))
-                        }
-                      />
-                      <img
-                        src={apiUrl(image.imageUrl)}
-                        alt={t("useExisting")}
-                        width={72}
-                        height={96}
-                      />
-                    </label>
-                  ))}
-                </fieldset>
-              ))}
+              <DrawingChoice
+                pieceId={piece.id}
+                drawings={plan.drawings}
+                legend={(d) =>
+                  t("drawing", { number: plan.drawings.indexOf(d) + 1 })
+                }
+                chosen={existing}
+                photoUrl={photoUrl}
+                onChange={setExisting}
+              />
               <div className={styles.actions}>
                 <button
                   type="button"
@@ -265,7 +238,7 @@ export function MotionPiece({
               <p>
                 {piece.state === "failed"
                   ? t("failed", {
-                      step: piece.failedAt ? t(`state.${piece.failedAt}`) : "",
+                      step: piece.failedAt ? stateText(piece.failedAt) : "",
                     })
                   : t(piece.person ? "person.changeFailed" : "changeFailed")}
               </p>
@@ -276,7 +249,7 @@ export function MotionPiece({
             </div>
           )}
 
-          {piece.state === "ready" && !progress && (
+          {piece.state === "ready" && !progress && !piece.person && (
             <>
               {piece.remarks && (
                 <p className={styles.hint}>
@@ -339,7 +312,9 @@ export function MotionPiece({
                     void run(() => controlMotion(projectId, piece.id, "retry"))
                   }
                 >
-                  {t("continue")}
+                  {more?.needed
+                    ? t("person.continue", { images: imageCount(more) })
+                    : t("continue")}
                 </button>
               )}
               {piece.videoUrl && (

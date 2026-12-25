@@ -1259,6 +1259,8 @@ export async function createMotion(
     | {
         mode: "person";
         expression: NonNullable<MotionPiece["person"]>["expression"];
+        /** A saved person, or null for a new one. */
+        character: string | null;
       }
   ),
 ): Promise<MotionPiece> {
@@ -1296,7 +1298,7 @@ export async function adjustMotion(
 export async function controlMotion(
   projectId: string,
   pieceId: string,
-  action: "retry" | "cancel" | "save",
+  action: "retry" | "cancel" | "save" | "decline",
 ): Promise<unknown> {
   return request("POST", `${motionBase(projectId)}/${pieceId}/${action}`);
 }

@@ -12,6 +12,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type {
   MotionPieceDto,
   MotionStudioDto,
+  PersonFilmDto,
   PhotoAssetDto,
 } from "@gen-story/shared";
 import messages from "../../i18n/messages/en.json";
@@ -98,6 +99,7 @@ const show = async (change: Partial<MotionStudioDto> = {}) => {
     ready: true,
     pieces: [],
     motions: [saved],
+    characters: [],
     ...change,
   });
   render(
@@ -301,26 +303,47 @@ const story = {
     },
   ],
 };
-const told = (change: Partial<MotionPieceDto> = {}) =>
+const none = { needed: 0, max: 0 };
+const redraw = { needed: 2, max: 3 };
+const told = ({
+  person,
+  ...change
+}: Omit<Partial<MotionPieceDto>, "person"> & {
+  person?: Partial<PersonFilmDto>;
+} = {}) =>
   piece({
     mode: "person",
     state: "planned",
     person: {
-      expression: "hide",
-      story,
-      heardAs: "Someone walks alone",
+      ...{ expression: "hide", character: null, story, cast: null },
+      ...{ heardAs: "Someone walks alone", seenAs: null, pending: null },
       talk: [{ by: "ai", text: "Who is waiting?" }],
+      images: { cast: redraw, film: { needed: 3, max: 5 }, redraw },
+      ...person,
     },
     ...change,
   });
+const pose = {
+  ...{ url: "/files/pose.png", width: 200, height: 800 },
+  ...{ x: 100, y: 780, tall: 760 },
+};
+const cast = {
+  sheetUrl: "/files/sheet.png",
+  poses: {
+    ...{ walkA: pose, walkB: pose, stand: pose },
+    ...{ lookUp: pose, lookAside: pose },
+  },
+};
 
 it("asks for a story with a person and lets the creator choose the face", async () => {
-  await show();
+  const film = { slug: "her", who: "A saved woman", looks: ["Ink"] };
+  await show({ characters: [{ ...film, sheetUrl: "/files/her.png" }] });
   for (const name of ["photo a", "photo b"])
     fireEvent.click(screen.getByRole("checkbox", { name }));
   fireEvent.click(screen.getByRole("radio", { name: /With a person/ }));
   expect(screen.queryByRole("button", { name: "Use this motion" })).toBeNull();
   fireEvent.click(screen.getByRole("radio", { name: "Hide the expression" }));
+  fireEvent.click(screen.getByRole("radio", { name: /A saved woman/ }));
   fireEvent.click(button("Ask for a story"));
   await waitFor(() =>
     expect(api.createMotion).toHaveBeenCalledWith("project", {
@@ -328,6 +351,7 @@ it("asks for a story with a person and lets the creator choose the face", async 
       photoIds: ["a", "b"],
       line: "",
       expression: "hide",
+      character: "her",
     }),
   );
 });
@@ -348,5 +372,77 @@ it("shows the story in words and sends the creator's answer", async () => {
       "p1",
       "Nobody waits",
     ),
+  );
+});
+
+it("names the new images before the person and before the film are drawn", async () => {
+  await show({ pieces: [told()] });
+  // An existing picture is used for the place, but the person comes first.
+  fireEvent.click(
+    screen.getByRole("radio", {
+      name: "Use this existing picture of the photo",
+    }),
+  );
+  expect(screen.getByText(/2 new images, at most 4 then/)).toBeTruthy();
+  fireEvent.click(
+    button("Draw the person for this story (2 new images, at most 3)"),
+  );
+  await waitFor(() =>
+    expect(api.approveMotion).toHaveBeenCalledWith("project", "p1", {
+      sky: "old",
+    }),
+  );
+});
+
+it("shows the person, how they move, and draws them again when asked", async () => {
+  const images = { cast: none, film: { needed: 3, max: 5 }, redraw };
+  await show({ pieces: [told({ state: "cast", person: { cast, images } })] });
+  expect(
+    screen.getByRole("img", { name: /A woman in a grey coat/ }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("radio", { name: "Walks" }));
+  expect(screen.getByRole("img", { name: "Walks" })).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("What should be drawn differently"), {
+    target: { value: "A red coat" },
+  });
+  fireEvent.click(button("Draw the person again (2 new images, at most 3)"));
+  await waitFor(() =>
+    expect(api.reviseMotion).toHaveBeenCalledWith(
+      "project",
+      "p1",
+      "A red coat",
+    ),
+  );
+  fireEvent.click(
+    button("Make the film with this person (3 new images, at most 5)"),
+  );
+  await waitFor(() =>
+    expect(api.approveMotion).toHaveBeenCalledWith("project", "p1", {}),
+  );
+});
+
+it("tells what a first viewer took from the film and lets a change wait", async () => {
+  const film = { needed: 1, max: 3 };
+  await show({
+    pieces: [
+      told({
+        ...{ state: "ready", videoUrl: "/film?v=1" },
+        person: {
+          ...{ cast, seenAs: "She turns back", character: "her" },
+          pending: { request: "Show her near", reply: "I will draw her near" },
+          images: { cast: none, film, redraw },
+        },
+      }),
+    ],
+  });
+  for (const text of ["She turns back", "I will draw her near"])
+    expect(screen.getByText(text)).toBeTruthy();
+  fireEvent.click(button("Make this change (1 new image, at most 3)"));
+  await waitFor(() =>
+    expect(api.approveMotion).toHaveBeenCalledWith("project", "p1", {}),
+  );
+  fireEvent.click(button("Leave it as it is"));
+  await waitFor(() =>
+    expect(api.controlMotion).toHaveBeenCalledWith("project", "p1", "decline"),
   );
 });

@@ -1341,7 +1341,11 @@
       "draw": "絵を描いています(1枚に数分)",
       "write": "動きと音を組み立てています(十数分かかることがあります)",
       "check": "実際のコマを見て直しています",
-      "render": "動画を書き出しています"
+      "render": "動画を書き出しています",
+      "draw-person": "人物を描いています(数分)",
+      "draw-near": "近くの顔を描いています(数分)",
+      "measure": "人物の立つ場所と大きさを合わせています(数分)",
+      "watch": "初めて見る人のつもりで動画を見ています"
     },
     "stop": "止める",
     "stopping": "止めています。描いている途中の絵は、できあがりしだい残します。",
@@ -1408,7 +1412,7 @@
       },
       "choosePhotos": "1. 写真を選ぶ(1〜{max}枚)",
       "photosHint": "写真は話の舞台になります。3〜5場面の話で、選んだ写真は全部使います。順番はAIが話に合わせて決めます。",
-      "chooseExpression": "2. 顔の見せ方",
+      "chooseExpression": "3. 顔の見せ方",
       "expression": {
         "show": "表情を見せる",
         "hide": "表情を隠す"
@@ -1417,7 +1421,7 @@
         "show": "顔が近くに映る場面で、目も口も描きます。",
         "hide": "目は見せず、口元や後ろ姿で伝えます。隠し方は絵に合わせてAIが選び、はじめからそう描きます。"
       },
-      "line": "3. 伝えたいこと(任意)",
+      "line": "4. 伝えたいこと(任意)",
       "linePlaceholder": "例: いつも先を歩いていた人に、最後に会えた話",
       "askStory": "話を考えてもらう",
       "step": {
@@ -1450,7 +1454,43 @@
       "answer": "違うところ、足したいこと",
       "answerPlaceholder": "例: 最後は会えないままにして",
       "sendAnswer": "伝えて直してもらう",
-      "changeFailed": "直せませんでした。前の内容はそのままです。"
+      "changeFailed": "直せませんでした。前の内容はそのままです。",
+      "chooseCharacter": "2. 人物",
+      "newCharacter": "新しい人物",
+      "newCharacterHint": "話に合わせてAIが考えます。見て決めた人物は保存され、次の動画でも選べます。",
+      "images": {
+        "none": "新しい画像なし",
+        "exact": "新しい画像 {needed}枚",
+        "range": "新しい画像 {needed}枚、最大{max}枚"
+      },
+      "place": "場所{number}の絵",
+      "approveStory": "この話で人物を描く({images})",
+      "approveStoryHint": "人物を見て決めてもらったあとで、場所と近くの顔を描きます(そのとき{images})。新しい画像はCodexの利用枠を使います。",
+      "approveFilm": "この話で動画を作る({images})",
+      "sheet": "人物の設定画: {who}",
+      "moves": "動きの見本",
+      "move": {
+        "stand": "立つ",
+        "walk": "歩く",
+        "lookUp": "見上げる",
+        "lookAside": "横を向く"
+      },
+      "approveCast": "この人物で作る({images})",
+      "approveCastHint": "この人物は保存され、次の動画でも選べます。",
+      "redraw": "描き直してほしいところ",
+      "redrawPlaceholder": "例: 上着をもう少し明るい紺に",
+      "sendRedraw": "人物を描き直す({images})",
+      "savedPerson": "保存済み。次の動画でも選べます。",
+      "seenAs": "動画を初めて見た人の受け取り方",
+      "pages": "話の内容",
+      "change": "見て気になったところ",
+      "changePlaceholder": "例: 最後の場面で、もう少し長く黙っていて",
+      "changeHint": "言葉、動き、順番の直しに新しい画像は要りません。画像が要るときは、枚数を見てから決められます。",
+      "pending": "確認待ちの直し",
+      "applyPending": "この直しを進める({images})",
+      "declinePending": "直さない",
+      "continue": "続きから再開({images})",
+      "existingHint": "前に作った絵を場所に使えます。もう誰かが描かれている絵を選ぶと、その人も画面に残ります。"
     }
   }
 }

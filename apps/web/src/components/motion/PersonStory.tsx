@@ -1,33 +1,51 @@
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
-import type { MotionPieceDto } from "@gen-story/shared";
+import type { PersonFilmDto } from "@gen-story/shared";
 import styles from "./PersonStory.module.css";
 
-/** The story of a film with a person, and the conversation in which it is worked out. */
-export function PersonStory({
-  piece,
-  photoUrl,
-  disabled,
-  onSay,
+type Story = NonNullable<PersonFilmDto["story"]>;
+
+/** What the film tells, and what someone who was not told it takes from it. */
+export function PersonMessage({
+  story,
+  heard,
 }: {
-  piece: MotionPieceDto;
-  photoUrl: (id: string) => string | undefined;
-  disabled: boolean;
-  /** Resolves to true when the words were accepted. */
-  onSay: (text: string) => Promise<boolean>;
+  story: Story;
+  heard: { label: string; text: string } | null;
 }) {
   const t = useTranslations("motion.person");
   const heading = useId();
-  const { story, heardAs, talk } = piece.person!;
-  if (!story) return null;
   return (
-    <div className={styles.story}>
-      <section aria-labelledby={heading}>
+    <section className={styles.story} aria-labelledby={heading}>
+      <div>
         <h4 id={heading}>{t("message")}</h4>
         <p className={styles.message}>{story.message}</p>
         <p className={styles.change}>{story.change}</p>
-      </section>
+      </div>
+      {heard && (
+        <dl className={styles.heard}>
+          <dt>{heard.label}</dt>
+          <dd>{heard.text}</dd>
+        </dl>
+      )}
+    </section>
+  );
+}
 
+/** The pages in words, with the photo each one is set in. */
+export function PersonPages({
+  story,
+  saved,
+  photoUrl,
+}: {
+  story: Story;
+  /** The person can be chosen again for another film. */
+  saved: boolean;
+  photoUrl: (id: string) => string | undefined;
+}) {
+  const t = useTranslations("motion.person");
+  return (
+    <div className={styles.story}>
       <ol className={styles.pages}>
         {story.pages.map((page, i) => (
           <li key={i}>
@@ -60,55 +78,45 @@ export function PersonStory({
           </li>
         ))}
       </ol>
-
       <dl className={styles.facts}>
-        {heardAs && (
-          <div className={styles.heard}>
-            <dt>{t("heardAs")}</dt>
-            <dd>{heardAs}</dd>
-          </div>
-        )}
         <div>
           <dt>{t("who")}</dt>
-          <dd>{story.who}</dd>
+          <dd>
+            {story.who}
+            {saved && <span className={styles.saved}>{t("savedPerson")}</span>}
+          </dd>
         </div>
         <div>
           <dt>{t("look")}</dt>
           <dd>{story.look}</dd>
         </div>
       </dl>
-
-      {piece.state === "planned" && (
-        <Talk
-          talk={talk}
-          label={t("answer")}
-          placeholder={t("answerPlaceholder")}
-          button={t("sendAnswer")}
-          disabled={disabled}
-          onSay={onSay}
-        />
-      )}
     </div>
   );
 }
 
-function Talk({
+/** The conversation, and one more thing to say. */
+export function PersonTalk({
   talk,
   label,
   placeholder,
+  hint,
   button,
   disabled,
   onSay,
 }: {
-  talk: { by: "creator" | "ai"; text: string }[];
+  talk: PersonFilmDto["talk"];
   label: string;
   placeholder: string;
+  hint?: string;
   button: string;
   disabled: boolean;
+  /** Resolves to true when the words were accepted. */
   onSay: (text: string) => Promise<boolean>;
 }) {
   const t = useTranslations("motion.person");
   const [text, setText] = useState("");
+  const hintId = useId();
   return (
     <section className={styles.talk} aria-label={t("talk")}>
       {talk.length > 0 && (
@@ -134,6 +142,7 @@ function Talk({
             maxLength={400}
             value={text}
             placeholder={placeholder}
+            aria-describedby={hint && hintId}
             onChange={(e) => setText(e.target.value)}
           />
         </label>
@@ -144,6 +153,11 @@ function Talk({
         >
           {button}
         </button>
+        {hint && (
+          <p id={hintId} className={styles.hint}>
+            {hint}
+          </p>
+        )}
       </form>
     </section>
   );
