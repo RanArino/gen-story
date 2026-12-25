@@ -80,6 +80,7 @@ export const photoAssets = sqliteTable(
     checksum: text("checksum").notNull(),
     sourceKind: text("source_kind").notNull(),
     notes: text("notes"),
+    noteUse: text("note_use").notNull().default("private"),
     position: integer("position").notNull().default(0),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),

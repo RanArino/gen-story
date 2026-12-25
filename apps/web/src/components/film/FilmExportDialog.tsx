@@ -162,9 +162,11 @@ export function FilmExportDialog({
         </dd>
         <dt>{t("direction")}</dt>
         <dd>
-          {pendingDrafts.length
-            ? t("appliedOnly", { count: pendingDrafts.length })
-            : t("applied")}
+          {treatment.originalPhotoCut
+            ? tf("originalMode")
+            : pendingDrafts.length
+              ? t("appliedOnly", { count: pendingDrafts.length })
+              : t("applied")}
         </dd>
       </dl>
       {subtitles !== "none" && (

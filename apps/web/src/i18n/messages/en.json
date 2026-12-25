@@ -37,6 +37,13 @@
     "deletedAt": "Deleted {date}",
     "deleteFailed": "Delete failed",
     "restoreFailed": "Restore failed",
+    "resume": {
+      "watch": "Watch film",
+      "download": "Download",
+      "edit": "Continue editing",
+      "rendering": "View export in progress",
+      "export_failed": "Export failed — open Film"
+    },
     "createTitle": "Create new project",
     "createSubtitle": "Give your project a name to begin.",
     "nameLabel": "Project name",
@@ -56,6 +63,25 @@
     }
   },
   "photos": {
+    "memory": {
+      "label": "Memory",
+      "line": "A line to remember",
+      "caption": "Use as a caption",
+      "shared": "Available to AI and story exports.",
+      "private": "Private to this project.",
+      "save": "Save memory"
+    },
+    "preview": {
+      "saveFilm": "Save as Film",
+      "openExisting": "Open existing Film",
+      "existing": "This project already has a saved Film. Your edit is preserved.",
+      "play": "Play these photos",
+      "title": "Photo preview",
+      "pause": "Pause",
+      "resume": "Resume",
+      "replay": "Replay",
+      "failed": "Could not load {name}."
+    },
     "title": "Photos",
     "subtitle": "Upload and manage the photos for this project",
     "uploadButton": "Upload photos",
@@ -525,6 +551,17 @@
     "generationHistory": "Generation history",
     "exportJson": "Export Storyboard JSON",
     "exportAssets": "Export images and prompts locally",
+    "storyPanel": {
+      "title": "Three-panel story (PNG)",
+      "hint": "One portrait image with three scenes. Each panel uses the adopted illustration, or the original photo if none is adopted. No new images are generated.",
+      "needThree": "Needs at least three scenes with an image.",
+      "panelLabel": "Panel {n}",
+      "captions": "Include captions",
+      "download": "Download PNG",
+      "rendering": "Creating…",
+      "distinct": "Choose three different scenes.",
+      "failed": "Could not create the PNG"
+    },
     "assetSelection": {
       "label": "Images to export: ",
       "placeholder": "Select images",
@@ -832,6 +869,12 @@
     }
   },
   "film": {
+    "missingReveal": "The illustration is unavailable. This scene plays the original photo.",
+    "filmImage": "Image in this Film",
+    "followImage": "Use Film default",
+    "dissolve": "Dissolve to illustration {number}",
+    "originalMode": "Original photos with template direction",
+    "originalSwitchHint": "Turn off original-photo mode in Video settings to use AI direction.",
     "loading": "Loading film…",
     "title": "Film",
     "subtitle": "Select photos, group them into Chapters, then make your film.",

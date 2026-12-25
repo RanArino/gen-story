@@ -58,6 +58,7 @@ import {
   type GenerationRequest,
   type PhotoAsset,
   type PhotoInsight,
+  type PhotoNoteUse,
   type PhotoUsage,
   type Project,
   type ProjectPhotoAnalysis,
@@ -73,6 +74,8 @@ import {
   type StylePreset,
   type TestAdjustmentId,
   type TestGenerationBatch,
+  updatePhotoNote,
+  withoutPrivateNote,
 } from "@gen-story/domain";
 
 import type {
@@ -389,7 +392,10 @@ export async function registerPhotoAsset(
 
 export type UpdatePhotoCurationInput = {
   photoAssetId: string;
-  usage: PhotoUsage;
+  usage?: PhotoUsage;
+  // Omitted leaves the memory note alone; null or blank clears it.
+  notes?: string | null;
+  noteUse?: PhotoNoteUse;
 };
 
 export async function updatePhotoCuration(
@@ -403,11 +409,22 @@ export async function updatePhotoCuration(
       return photoAsset;
     }
 
-    const updatedPhotoAsset = {
+    let updatedPhotoAsset = {
       ...photoAsset,
-      usage: input.usage,
+      usage: input.usage ?? photoAsset.usage,
       updatedAt: now(),
     };
+    if (input.notes !== undefined || input.noteUse !== undefined) {
+      updatedPhotoAsset = updatePhotoNote(
+        updatedPhotoAsset,
+        {
+          notes:
+            input.notes === undefined ? updatedPhotoAsset.notes : input.notes,
+          noteUse: input.noteUse,
+        },
+        updatedPhotoAsset.updatedAt,
+      );
+    }
 
     await deps.photoAssets.save(updatedPhotoAsset);
 
@@ -1007,9 +1024,11 @@ export async function analyzeProjectPhotos(
     const project = await getProjectOrNotFound(deps, input.projectId);
     if (isFailure(project)) return project;
 
-    const photos = (await deps.photoAssets.findByProjectId(project.id)).filter(
-      isAnalyzablePhoto,
-    );
+    // Private notes never leave the project: neither the provider request nor
+    // the cache hash below sees them.
+    const photos = (await deps.photoAssets.findByProjectId(project.id))
+      .filter(isAnalyzablePhoto)
+      .map(withoutPrivateNote);
 
     if (photos.length === 0) {
       return failure(
@@ -1055,9 +1074,11 @@ export async function runPhotoAnalysisJob(
     const project = await getProjectOrNotFound(deps, job.projectId);
     if (isFailure(project)) return project;
 
-    const photos = (await deps.photoAssets.findByProjectId(project.id)).filter(
-      isAnalyzablePhoto,
-    );
+    // Private notes never leave the project: neither the provider request nor
+    // the cache hash below sees them.
+    const photos = (await deps.photoAssets.findByProjectId(project.id))
+      .filter(isAnalyzablePhoto)
+      .map(withoutPrivateNote);
 
     if (photos.length === 0) {
       return failure(
@@ -1901,9 +1922,9 @@ async function collectSceneFillContext(
         project,
         storyboard,
         scene,
-        primaryPhoto,
+        primaryPhoto: withoutPrivateNote(primaryPhoto),
         stylePreset,
-        referencePhotos,
+        referencePhotos: referencePhotos.map(withoutPrivateNote),
         siblingScenes,
         photoAnalysis,
         language,
@@ -2509,7 +2530,7 @@ export async function runComplementSceneProposalsJob(
         fromScene,
         toScene,
         stylePreset,
-        projectPhotos,
+        projectPhotos: projectPhotos.map(withoutPrivateNote),
         siblingScenes: scenes,
         language: readLanguagePayload(job.inputJson),
       });
@@ -3807,6 +3828,7 @@ export type StoryboardExportScene = {
   cameraDirection: string;
   lightingDirection: string;
   notes: string;
+  memoryCaption?: string | null;
   sourcePhotoStorageKey: string | null;
   sourcePhotoMimeType: string | null;
   adoptedImageStorageKey: string | null;
@@ -3852,12 +3874,15 @@ export async function exportStoryboardAsJson(
       const primaryPhotoAsset = scene.photoAssets.find(
         (p) => p.role === "primary",
       );
+      let memoryCaption: string | null = null;
       let sourcePhotoStorageKey: string | null = null;
       let sourcePhotoMimeType: string | null = null;
       if (primaryPhotoAsset) {
         const photo = await deps.photoAssets.findById(
           primaryPhotoAsset.photoAssetId,
         );
+        if (photo?.noteUse === "caption") memoryCaption = photo.notes ?? "";
+        else if (photo && photo.name === scene.title) memoryCaption = "";
         sourcePhotoStorageKey = photo?.storageKey ?? null;
         sourcePhotoMimeType = photo?.mimeType ?? null;
       }
@@ -3883,6 +3908,7 @@ export async function exportStoryboardAsJson(
         cameraDirection: scene.cameraDirection,
         lightingDirection: scene.lightingDirection,
         notes: scene.notes,
+        ...(memoryCaption !== null && { memoryCaption }),
         sourcePhotoStorageKey,
         sourcePhotoMimeType,
         adoptedImageStorageKey,

@@ -1,3 +1,4 @@
+import { sceneRevealWindow } from "@gen-story/domain";
 import type { FilmRuntimePaths } from "../paths.js";
 import { compileCinematicFilm } from "./compile.js";
 import type { PreparedScore } from "./prepare.js";
@@ -34,11 +35,31 @@ export function chapterTimeline(
         widthPx: media.widthPx!,
         heightPx: media.heightPx!,
       };
+      const t0 = segment.startMs / 1000;
+      const t1 = segment.endMs / 1000;
+      let reveal: { image: string; t0: number; t1: number } | undefined;
+      if (source.reveal) {
+        const to = input.media.find((m) => m.path === source.reveal!.asset)!;
+        const revealImage = `reveal-${i}`;
+        assets[revealImage] = {
+          asset: source.reveal.asset,
+          sha256: to.sha256,
+          widthPx: to.widthPx!,
+          heightPx: to.heightPx!,
+        };
+        const { startFraction, endFraction } = sceneRevealWindow(t1 - t0);
+        reveal = {
+          image: revealImage,
+          t0: t0 + (t1 - t0) * startFraction,
+          t1: t0 + (t1 - t0) * endFraction,
+        };
+      }
       return {
         id: source.id,
         image,
-        t0: segment.startMs / 1000,
-        t1: segment.endMs / 1000,
+        ...(reveal && { reveal }),
+        t0,
+        t1,
         fadeIn: Math.max(0.1, timingPlan.timing.proposal.overlapMs / 1000),
         fadeOut:
           i === chapter.scenes.length - 1

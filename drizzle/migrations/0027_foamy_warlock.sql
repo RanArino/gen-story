@@ -1,0 +1,1 @@
+ALTER TABLE `photo_assets` ADD `note_use` text DEFAULT 'private' NOT NULL;

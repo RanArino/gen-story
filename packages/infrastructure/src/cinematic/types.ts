@@ -31,6 +31,8 @@ export interface CinematicScene {
   frame?: SceneFrame;
   id: string;
   image: string;
+  /** Dissolves from `image` to this asset between the two times (seconds); absent means none. */
+  reveal?: { image: string; t0: number; t1: number };
   t0: number;
   t1: number;
   fadeIn: number;

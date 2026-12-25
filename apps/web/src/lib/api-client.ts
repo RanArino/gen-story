@@ -333,11 +333,8 @@ export async function restoreProject(projectId: string): Promise<ProjectDto> {
   return request<ProjectDto>("POST", `/api/projects/${projectId}/restore`);
 }
 
-export async function createProject(
-  name: string,
-  occasion?: string,
-): Promise<ProjectDto> {
-  return request<ProjectDto>("POST", "/api/projects", { name, occasion });
+export async function createProject(name: string): Promise<ProjectDto> {
+  return request<ProjectDto>("POST", "/api/projects", { name });
 }
 
 // ── Photo Assets ──────────────────────────────────────────────────────────────
@@ -407,6 +404,17 @@ export async function patchPhotoAsset(
   return request<PhotoAssetDto>("PATCH", `/api/photo-assets/${photoAssetId}`, {
     usage,
   });
+}
+
+export async function patchPhotoNote(
+  photoAssetId: string,
+  note: { notes: string | null; noteUse: "private" | "caption" },
+): Promise<PhotoAssetDto> {
+  return request<PhotoAssetDto>(
+    "PATCH",
+    `/api/photo-assets/${photoAssetId}`,
+    note,
+  );
 }
 
 export async function reorderPhotos(
@@ -930,6 +938,50 @@ export async function exportStoryboardAssetBundle(
   });
 }
 
+export async function exportStoryPanel(
+  storyboardId: string,
+  sceneIds: string[],
+  captions: boolean,
+): Promise<Blob> {
+  let res: Response;
+  try {
+    res = await fetch(
+      `${apiBase()}/api/storyboards/${storyboardId}/story-panel`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sceneIds, captions }),
+      },
+    );
+  } catch {
+    throw new ApiError(
+      0,
+      "API_UNREACHABLE",
+      `Cannot reach the API server at ${apiBase()}. Make sure it is running (pnpm dev).`,
+    );
+  }
+  if (!res.ok) {
+    let message = res.statusText;
+    try {
+      const body = (await res.json()) as { error?: { message?: string } };
+      message = body.error?.message ?? message;
+    } catch {
+      // keep the status text
+    }
+    throw new ApiError(res.status, "EXPORT_FAILED", message);
+  }
+  return res.blob();
+}
+
+export async function listFilmResume(): Promise<
+  Record<string, import("@gen-story/shared").FilmResumeDto>
+> {
+  const data = await request<{
+    states: Record<string, import("@gen-story/shared").FilmResumeDto>;
+  }>("GET", "/api/film-resume");
+  return data.states;
+}
+
 // ── User preferences ──────────────────────────────────────────────────────────
 
 export async function getUserLanguagePreference(): Promise<UserPreferenceDto> {
@@ -1089,6 +1141,14 @@ export async function compactAgentChatSession(
   return request<AgentProviderBindingDto>(
     "POST",
     `/api/agent-conversations/${conversationId}/compact`,
+  );
+}
+
+export function saveFirstCut(projectId: string, photoIds: string[]) {
+  return request<{ status: "created" | "existing" }>(
+    "POST",
+    `/api/projects/${projectId}/film/first-cut`,
+    { photoIds },
   );
 }
 

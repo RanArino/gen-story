@@ -29,6 +29,7 @@ import { ImageModelSelect, useImageModel } from "../common/ImageModelSelect";
 import { ComposedPromptPreview } from "../common/ComposedPromptPreview";
 import { ErrorAlert } from "../ErrorAlert";
 import styles from "./ReviewPage.module.css";
+import { StoryPanelExport } from "./StoryPanelExport";
 
 type SceneReview = {
   scene: SceneDto;
@@ -358,6 +359,14 @@ export function ReviewPage({ projectId }: { projectId: string }) {
             </>
           )}
         </div>
+      )}
+
+      {storyboardId && reviews.length > 0 && (
+        <StoryPanelExport
+          storyboardId={storyboardId}
+          reviews={reviews}
+          onError={setError}
+        />
       )}
 
       {assetExportPath && (

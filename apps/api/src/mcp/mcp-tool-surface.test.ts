@@ -361,6 +361,8 @@ describe("Gen Story MCP tool surface", () => {
       id: "photo_a",
       projectId: "project_a",
       name: "walk.jpg",
+      notes: "Private platform memory",
+      noteUse: "private",
       storageKey: "data/uploads/originals/projects/project_a/photo_a.jpg",
       mimeType: "image/jpeg",
       size: 1,
@@ -418,7 +420,7 @@ describe("Gen Story MCP tool surface", () => {
       returnedPhotoCount: 1,
       nextOffset: null,
       overviewIncluded: true,
-      photos: [{ photoAssetId: "photo_a", globalIndex: 1 }],
+      photos: [{ photoAssetId: "photo_a", globalIndex: 1, notes: null }],
     });
     expect(result.content).toHaveLength(3);
     expect(result.content[1]).toMatchObject({

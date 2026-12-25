@@ -37,6 +37,13 @@
     "deletedAt": "削除 {date}",
     "deleteFailed": "削除に失敗しました",
     "restoreFailed": "復元に失敗しました",
+    "resume": {
+      "watch": "映画を見る",
+      "download": "ダウンロード",
+      "edit": "編集を続ける",
+      "rendering": "書き出しの進行状況を見る",
+      "export_failed": "書き出しに失敗しました — Filmを開く"
+    },
     "createTitle": "新しいプロジェクトを作成",
     "createSubtitle": "プロジェクトに名前を付けて始めましょう。",
     "nameLabel": "プロジェクト名",
@@ -56,6 +63,25 @@
     }
   },
   "photos": {
+    "memory": {
+      "label": "思い出メモ",
+      "line": "覚えておきたい一言",
+      "caption": "字幕に使う",
+      "shared": "AIと作品の書き出しに使用できます。",
+      "private": "このプロジェクトだけに保存します。",
+      "save": "メモを保存"
+    },
+    "preview": {
+      "saveFilm": "Film として保存",
+      "openExisting": "既存の Film を開く",
+      "existing": "このプロジェクトには保存済みの Film があります。既存の編集内容を保持しました。",
+      "play": "この写真で再生",
+      "title": "写真プレビュー",
+      "pause": "一時停止",
+      "resume": "再開",
+      "replay": "もう一度再生",
+      "failed": "{name}を読み込めませんでした。"
+    },
     "title": "写真",
     "subtitle": "このプロジェクトで使う写真をアップロード・管理します",
     "uploadButton": "写真をアップロード",
@@ -525,6 +551,17 @@
     "generationHistory": "生成履歴",
     "exportJson": "絵コンテJSONをエクスポート",
     "exportAssets": "画像・プロンプトをローカルへ書き出し",
+    "storyPanel": {
+      "title": "3コマのストーリー（PNG）",
+      "hint": "3つのシーンを縦長の1枚にまとめます。各コマは採用したイラスト、なければ元の写真を使います。新しい画像は生成しません。",
+      "needThree": "画像のあるシーンが3つ以上必要です。",
+      "panelLabel": "コマ{n}",
+      "captions": "シーンのタイトルをキャプションにする",
+      "download": "PNGをダウンロード",
+      "rendering": "作成中…",
+      "distinct": "異なる3つのシーンを選んでください。",
+      "failed": "PNGを作成できませんでした"
+    },
     "assetSelection": {
       "label": "書き出す画像: ",
       "placeholder": "画像を選択",
@@ -832,6 +869,12 @@
     }
   },
   "film": {
+    "missingReveal": "イラストが見つからないため、このシーンでは元の写真を再生します。",
+    "filmImage": "このFilmで使う画像",
+    "followImage": "Filmの既定設定を使う",
+    "dissolve": "イラスト{number}へ切り替わる",
+    "originalMode": "原写真をテンプレートで演出",
+    "originalSwitchHint": "AI演出を使うには、動画設定で原写真モードをオフにしてください。",
     "loading": "動画を読み込み中…",
     "title": "動画",
     "subtitle": "写真を選んでチャプターにまとめ、ひとつの映像に。",

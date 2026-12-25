@@ -18,6 +18,9 @@ export type TestGenerationBatchStatus = "pending" | "completed";
 export type StoryboardStatus = "draft" | "editing" | "ready" | "completed";
 export type SceneStatus = "draft" | "ready" | "completed";
 export type PhotoUsage = "candidate" | "excluded" | "reference";
+/** `private` notes stay local; only a `caption` note may reach providers or Film text. */
+export type PhotoNoteUse = "private" | "caption";
+export const PHOTO_NOTE_MAX_LENGTH = 120;
 export type ScenePhotoRole = "primary" | "reference";
 export type StylePresetScope = "system" | "user";
 export type GenerationRequestStatus =
@@ -121,6 +124,7 @@ export type PhotoAsset = {
   checksum: string;
   sourceKind: string;
   notes: string | null;
+  noteUse: PhotoNoteUse;
   position: number;
   deletedAt: string | null;
   createdAt: Timestamp;
@@ -363,6 +367,7 @@ export type CreatePhotoAssetInput = {
   checksum: string;
   sourceKind: string;
   notes?: string | null;
+  noteUse?: PhotoNoteUse;
   usage?: PhotoUsage;
   position?: number;
   deletedAt?: string | null;
@@ -547,6 +552,7 @@ export function createProject(input: CreateProjectInput): Project {
 }
 
 export function createPhotoAsset(input: CreatePhotoAssetInput): PhotoAsset {
+  const notes = input.notes || null;
   return {
     id: input.id,
     projectId: input.projectId,
@@ -559,7 +565,8 @@ export function createPhotoAsset(input: CreatePhotoAssetInput): PhotoAsset {
     height: input.height ?? null,
     checksum: trimRequiredText(input.checksum, "Photo asset checksum"),
     sourceKind: trimRequiredText(input.sourceKind, "Photo asset source kind"),
-    notes: trimOptionalText(input.notes) || null,
+    notes,
+    noteUse: input.noteUse ?? "private",
     position: input.position ?? 0,
     deletedAt: input.deletedAt ?? null,
     createdAt: input.createdAt,

@@ -28,8 +28,6 @@ import {
 } from "@gen-story/shared";
 import {
   ApiError,
-  adoptGeneratedImage,
-  adoptOriginalImage,
   approveFilmDirection,
   getFilm,
   renderFilm,
@@ -135,6 +133,17 @@ export function FilmPage({ projectId }: { projectId: string }) {
     if (dialog) dialogRef.current?.showModal();
     else dialogRef.current?.close();
   }, [dialog]);
+
+  const openedJob = useRef<string | null>(null);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("job");
+    const job = detail?.jobs.find((item) => item.id === id);
+    if (!job || openedJob.current === job.id) return;
+    openedJob.current = job.id;
+    setRequestedJobId(job.id);
+    setExportScope(job.chapterId);
+    setExporting(true);
+  }, [detail]);
 
   const load = useCallback(async () => {
     const value = await getFilm(projectId, subtitles);
@@ -263,7 +272,7 @@ export function FilmPage({ projectId }: { projectId: string }) {
     }
   }
 
-  const directions = detail.directions;
+  const directions = film.originalPhotoCut ? [] : detail.directions;
   const stale = (d: FilmDirectionDto) =>
     detail.directionInputDigests[d.chapterId] !== undefined &&
     d.inputDigest !== detail.directionInputDigests[d.chapterId];
@@ -293,9 +302,16 @@ export function FilmPage({ projectId }: { projectId: string }) {
   const sceneOf = (id: string) => detail.scenes.find((s) => s.id === id);
   function imageUrl(id: string) {
     const scene = sceneOf(id);
-    const image = scene?.selectedImageId
-      ? scene.images.find((i) => i.id === scene.selectedImageId)
-      : scene?.original;
+    const choice = film?.sceneReveals?.[id];
+    const imageId = choice
+      ? choice.still
+        ? choice.generatedImageId
+        : null
+      : film?.originalPhotoCut
+        ? null
+        : scene?.selectedImageId;
+    const image =
+      scene?.images.find((i) => i.id === imageId) ?? scene?.original;
     return image ? storageKeyToUrl(image.storageKey) : null;
   }
   function thumbnail(id: string, className?: string) {
@@ -346,6 +362,10 @@ export function FilmPage({ projectId }: { projectId: string }) {
   // ---- AI direction ----
   const directable = film.chapters.filter((c) => c.scenes.length);
   function ask(request: DirectionRequest) {
+    if (film?.originalPhotoCut) {
+      setError(t("originalSwitchHint"));
+      return;
+    }
     const targets =
       request.scope === "film"
         ? directable
@@ -606,11 +626,11 @@ export function FilmPage({ projectId }: { projectId: string }) {
       d.requestId === filmRequest,
   );
   const anyApplied = directable.some((c) => appliedFor(c.id));
-  const aiIntro = (
+  const aiIntro = film.originalPhotoCut ? null : (
     <div className={ws.aiIntro}>
       <button
         className={`${styles.primary} ${ws.primary}`}
-        disabled={busy || !directable.length}
+        disabled={busy || !!film.originalPhotoCut || !directable.length}
         onClick={() =>
           ask({
             scope: "film",
@@ -628,6 +648,7 @@ export function FilmPage({ projectId }: { projectId: string }) {
   // ---- Status for the selected Chapter, shown under the player ----
   const latestForChapter = chapter ? latest(chapter.id) : undefined;
   function chapterStatus() {
+    if (film?.originalPhotoCut) return <p>{t("originalMode")}</p>;
     if (aiError)
       return (
         <div className={ws.statusBar} data-tone="error">
@@ -797,6 +818,14 @@ export function FilmPage({ projectId }: { projectId: string }) {
     const at = chapter.scenes.findIndex((s) => s.sceneId === sceneId);
     const camera = sceneDirection?.camera;
     const image = imageUrl(sceneId);
+    const imageChoice = film?.sceneReveals?.[sceneId];
+    let selectedImage = "default";
+    if (imageChoice) {
+      selectedImage = imageChoice.generatedImageId
+        ? (imageChoice.still ? "still:" : "reveal:") +
+          imageChoice.generatedImageId
+        : "original";
+    }
     return (
       <div className={ws.editor}>
         <div className={ws.editorHeader}>
@@ -975,7 +1004,11 @@ export function FilmPage({ projectId }: { projectId: string }) {
               )}
             </>
           ) : (
-            <p className={ws.note}>{tw("cameraNeedsDirection")}</p>
+            <p className={ws.note}>
+              {film?.originalPhotoCut
+                ? t("originalSwitchHint")
+                : tw("cameraNeedsDirection")}
+            </p>
           )}
         </fieldset>
         {sceneDirection && (
@@ -985,34 +1018,52 @@ export function FilmPage({ projectId }: { projectId: string }) {
             onChange={changeScene}
           />
         )}
-        <details className={ws.more}>
-          <summary>{t("changeImage")}</summary>
+        {scene && (scene.images.length > 0 || imageChoice) && (
           <label>
-            {t("imageFor")} {scene?.title}
+            {t("filmImage")}
             <select
-              aria-label={`${t("imageFor")} ${scene?.title ?? ""}`}
-              value={scene?.selectedImageId ?? "original"}
+              value={selectedImage}
               onChange={(e) => {
                 const value = e.target.value;
-                void action(async () => {
-                  if (value === "original")
-                    await adoptOriginalImage(projectId, sceneId);
-                  else await adoptGeneratedImage(sceneId, value);
-                  await load();
-                });
+                const choices = { ...film!.sceneReveals };
+                if (value === "default") delete choices[sceneId];
+                else if (value === "original")
+                  choices[sceneId] = { generatedImageId: null };
+                else
+                  choices[sceneId] = {
+                    generatedImageId: value.slice(value.indexOf(":") + 1),
+                    still: value.startsWith("still:"),
+                  };
+                edit({ sceneReveals: choices });
+                setPlayhead(0);
               }}
             >
-              <option value="original" disabled={!scene?.original}>
+              <option value="default">{t("followImage")}</option>
+              <option value="original" disabled={!scene.original}>
                 {t("original")}
               </option>
-              {scene?.images.map((image, i) => (
-                <option key={image.id} value={image.id}>
-                  {t("generated", { number: i + 1 })}
-                </option>
+              {scene.images.map((image, i) => (
+                <optgroup
+                  key={image.id}
+                  label={t("generated", { number: i + 1 })}
+                >
+                  <option value={"still:" + image.id}>
+                    {t("generated", { number: i + 1 })}
+                  </option>
+                  <option
+                    value={"reveal:" + image.id}
+                    disabled={!scene.original}
+                  >
+                    {t("dissolve", { number: i + 1 })}
+                  </option>
+                </optgroup>
               ))}
             </select>
+            {detail?.unavailableReveals?.includes(sceneId) && (
+              <small>{t("missingReveal")}</small>
+            )}
           </label>
-        </details>
+        )}
         {shown && (
           <button
             className={ws.aiSmall}
@@ -1115,11 +1166,15 @@ export function FilmPage({ projectId }: { projectId: string }) {
             />
           </details>
         ) : (
-          <p className={ws.note}>{tw("cameraNeedsDirection")}</p>
+          <p className={ws.note}>
+            {film?.originalPhotoCut
+              ? t("originalSwitchHint")
+              : tw("cameraNeedsDirection")}
+          </p>
         )}
         <button
           className={ws.aiSmall}
-          disabled={busy || !chapter.scenes.length}
+          disabled={busy || !!film?.originalPhotoCut || !chapter.scenes.length}
           onClick={() =>
             ask({
               scope: "chapter",
@@ -1305,7 +1360,7 @@ export function FilmPage({ projectId }: { projectId: string }) {
           </button>
           <button
             className={`${styles.primary} ${ws.primary}`}
-            disabled={busy || !directable.length}
+            disabled={busy || !!film.originalPhotoCut || !directable.length}
             onClick={() =>
               ask({
                 scope: "film",
@@ -1329,6 +1384,16 @@ export function FilmPage({ projectId }: { projectId: string }) {
         <details className={ws.settings}>
           <summary>{tw("filmSettings")}</summary>
           <div className={ws.settingsRow}>
+            <label className={ws.switchField}>
+              <input
+                type="checkbox"
+                role="switch"
+                className={ws.switch}
+                checked={!!film.originalPhotoCut}
+                onChange={(e) => edit({ originalPhotoCut: e.target.checked })}
+              />
+              {t("originalMode")}
+            </label>
             <div className={ws.templateCurrent}>
               <span
                 className={ws.templateThumb}
@@ -1690,8 +1755,26 @@ export function FilmPage({ projectId }: { projectId: string }) {
           <div className={ws.stage}>
             <FilmPlayer
               src={sceneId ? imageUrl(sceneId) : null}
+              revealSrc={(() => {
+                const choice = sceneId && film.sceneReveals?.[sceneId];
+                if (!choice || choice.still) return undefined;
+                const image = sceneOf(sceneId!)?.images.find(
+                  (i) => i.id === choice.generatedImageId,
+                );
+                return image ? storageKeyToUrl(image.storageKey) : undefined;
+              })()}
               title={sceneId ? (sceneOf(sceneId)?.title ?? "") : ""}
-              camera={sceneDirection?.camera ?? null}
+              camera={
+                sceneDirection?.camera ??
+                (film.originalPhotoCut
+                  ? {
+                      move: "hold",
+                      focus: { x: 0.5, y: 0.5 },
+                      speed: 0,
+                      reason: "",
+                    }
+                  : null)
+              }
               aspect={aspect}
               durationMs={resolvedMs(sceneId, chapter?.id)}
               playhead={playhead}
@@ -1845,7 +1928,7 @@ export function FilmPage({ projectId }: { projectId: string }) {
       <FilmExportDialog
         open={exporting}
         projectId={projectId}
-        detail={detail}
+        detail={{ ...detail, treatment: film }}
         scope={exportScope}
         onScope={(s) => {
           setExportScope(s);

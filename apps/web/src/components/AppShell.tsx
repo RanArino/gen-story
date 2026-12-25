@@ -22,9 +22,13 @@ export function AppShell({ children, projectId }: Props) {
   }
 
   const useCompactShell =
-    projectId != null &&
-    (isActive(`/projects/${projectId}/film`) ||
-      isActive(`/projects/${projectId}/generate`));
+    pathname === "/projects" ||
+    pathname === "/projects/new" ||
+    (projectId != null &&
+      (isActive(`/projects/${projectId}/review`) ||
+        isActive(`/projects/${projectId}/photos`) ||
+        isActive(`/projects/${projectId}/film`) ||
+        isActive(`/projects/${projectId}/generate`)));
   const isStoryboardPage =
     projectId != null && isActive(`/projects/${projectId}/storyboard`);
   const [chatOpen, setChatOpen] = useState(isStoryboardPage);

@@ -20,6 +20,10 @@ export function frameFor(
   margin?: number,
 ): { left: number; top: number; B: number; S: number };
 export function sceneOpacity(scene: CinematicScene, time: number): number;
+export function sceneLayers(
+  scene: CinematicScene,
+  time: number,
+): { image: string; alpha: number }[];
 export function showAlpha(show: Show, time: number): number;
 export function bobAt(
   steps: { t: number }[],

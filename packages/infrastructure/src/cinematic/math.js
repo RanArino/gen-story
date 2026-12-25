@@ -81,6 +81,22 @@ export function sceneOpacity(sc, t) {
   );
 }
 
+/**
+ * The images a scene shows at time `t`, bottom first, each with its own opacity. The original
+ * stays underneath until the illustration is fully in, so a dissolve never dips to black.
+ */
+export function sceneLayers(sc, t) {
+  const r = sc.reveal;
+  if (!r || t <= r.t0) return [{ image: sc.image, alpha: 1 }];
+  const alpha = clamp01((t - r.t0) / (r.t1 - r.t0));
+  return alpha >= 1
+    ? [{ image: r.image, alpha: 1 }]
+    : [
+        { image: sc.image, alpha: 1 },
+        { image: r.image, alpha: smooth(alpha) },
+      ];
+}
+
 export function showAlpha(show, t) {
   const a = smooth((t - show.in) / show.fadeIn);
   return show.out == null
