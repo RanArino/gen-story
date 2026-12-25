@@ -84,7 +84,8 @@ Keep the existing look; extend it rather than introducing a new style.
   story in words, then the person, then the finished film. The surface of that
   decision comes first and the story is folded below it. Image counts come from the
   API as needed and at most, and `useImageCount` words them. The poses in
-  `PersonCast` move only after "Walks" is chosen, and stay still with
+  `PersonCast` move only after "Walks (feet)" is chosen, which shows the feet
+  alone as the film does, and stay still with
   `prefers-reduced-motion`.
 - **Film controls:** match the Film's forest-green and paper palette
   (`#294f3d`, `#536b5c`, `#dce3df`, focus `#91b69e`) in

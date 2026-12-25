@@ -292,11 +292,11 @@ The client reads `GET /api/projects/:projectId/motion` and starts a film with `P
 
 ### Films with a person
 
-A film with a person is a moving comic of 3 to 5 pages, about 15 to 25 seconds. An invented person walks through the places in your photos, and few words tell a small story. No AI video model is used: every picture is drawn once and moved by the app.
+A film with a person is a moving comic of 3 to 5 pages, about 15 to 25 seconds. An invented person stands in the places of your photos, and few words tell a small story. Seen whole they are almost still; walking feet and a speaking mouth are seen near. No AI video model is used: every picture is drawn once and moved by the app.
 
-1. Choose **With a person**, one to five photos, a new or a saved person, and whether the expression is shown. **Hide the expression** draws the person so that the eyes are never seen; the AI chooses a way that suits the drawing, such as a frame that ends below the eyes or light from behind. If you like, write what the film should tell.
+1. Choose **With a person**, one to five photos, a new or a saved person, and whether the expression is shown. **Hide the expression** draws the person so that the eyes are never seen, and shows the mouth alone while they speak; the AI chooses a way that suits the drawing, such as a frame that ends below the eyes or light from behind. If you like, write what the film should tell.
 2. The AI writes the story in words: what it tells, each page, and what someone who was not told it takes from it. Answer in your own words until it is right. No image is generated yet.
-3. **Draw the person for this story** draws a sheet with four sides and five poses (2 new images, at most 3). Look at how they stand, walk and look up. Accept them, or ask for something to be drawn differently.
+3. **Draw the person for this story** draws a sheet with four sides and five poses (2 new images, at most 3). Look at how they stand, how their feet walk and how they look up. Accept them, or ask for something to be drawn differently.
 4. **Make the film with this person** draws one empty place per photo and, when the story has one, a near picture of the face. Pictures already made from a photo can be used for its place. The AI measures where the person stands and how large, looks at real frames, and corrects them.
 5. Watch the film. Beside it you read what someone who saw it for the first time took from it. Say what you noticed: changes to words, movement and order use no new images. A change that needs images waits, says how many, and the finished film stays until the new one is done.
 
