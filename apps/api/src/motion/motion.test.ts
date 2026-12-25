@@ -48,30 +48,65 @@ const plain = (background: string, width = 300, height = 400) =>
     .toBuffer();
 
 /** Answers every question with a usable result; single tests replace what they examine. */
-function answers(base: Motion): Record<MotionQuestion["task"], unknown> {
-  const pictures = base.pictures.map((p) => ({ ...p }));
+function answers(once: Motion, film: Motion) {
+  const texts = {
+    slug: "new-look",
+    title: "題",
+    feeling: "気持ち",
+    style: "画風",
+    motion: "動き",
+    sound: "音",
+  };
+  const params = film.params
+    .filter((p) => p.picture !== null || p.kind === "track")
+    .map(({ name, values }) => ({ name, values }));
   return {
-    plan: {
-      slug: "new-look",
-      title: "題",
-      feeling: "気持ち",
-      style: "画風",
-      motion: "動き",
-      sound: "音",
-      pictures,
+    plan: { ...texts, pictures: once.pictures },
+    filmPlan: {
+      ...texts,
+      scenes: ["山", "川"].map((anchor) => ({
+        anchor,
+        variation: `${anchor}が動く`,
+        prompt: `watercolor ${anchor}`,
+      })),
     },
-    compose: base,
+    compose: film,
     place: {
       params: [
         {
-          name: base.params.find((p) => p.kind === "point")!.name,
+          name: once.params.find((p) => p.kind === "point")!.name,
           values: [[111, 222]],
         },
       ],
     },
-    review: { good: true, remarks: "", motion: null, params: [] },
+    scene: {
+      anchor: "測った場所",
+      variation: "草だけ",
+      params: params.map((p) =>
+        p.name === "focus"
+          ? { ...p, values: [[111, 222]] }
+          : p.name === "lamps"
+            ? { ...p, values: [] }
+            : p,
+      ),
+    },
+    review: { good: true, remarks: "", motion: null as unknown, params: [] },
+    filmReview: {
+      good: true,
+      remarks: "",
+      motion: null as unknown,
+      scenes: [] as unknown[],
+    },
   };
 }
+const kindOf = ({ task, schema }: MotionQuestion) => {
+  const film = "scenes" in (schema.properties as object);
+  if (task === "plan") return film ? "filmPlan" : "plan";
+  if (task === "review") return film ? "filmReview" : "review";
+  if (task === "place" && "anchor" in (schema.properties as object))
+    return "scene";
+  return task;
+};
 
 async function fixture() {
   const deps = createInMemoryApplicationDependencies();
@@ -184,26 +219,30 @@ async function fixture() {
 
   const library = new MotionLibrary(root);
   const base = (await library.get("ink-eyes-open"))!.motion;
-  const say = answers(base);
-  const ask = vi.fn<MotionAgent["ask"]>(async ({ task }) => ({
-    value: structuredClone(say[task]),
+  const film = (await library.get("watercolor-relay"))!.motion;
+  const say = answers(base, film);
+  const ask = vi.fn<MotionAgent["ask"]>(async (question) => ({
+    value: structuredClone(say[kindOf(question)]),
     model: "stub",
   }));
   const draw = vi.fn<DrawImage>(async () => plain("#445566"));
   const renderer = {
-    // The real page ends on the photo, so the stand-in shows it throughout.
+    // The real page starts on the earlier picture and ends on the photo.
     stills: vi.fn<MotionRenderer["stills"]>(async (m, sheets, times) =>
-      times.map(() =>
+      times.map((t) =>
         Buffer.from(
-          sheets[m.pictures.find((p) => p.source === "photo")!.name]!,
+          sheets[
+            m.pictures.find((p) => p.source === (t === 0 ? "before" : "photo"))!
+              .name
+          ]!,
         ),
       ),
     ),
-    video: vi.fn<MotionRenderer["video"]>(async () => ({
-      video: Buffer.from("0123456789"),
+    clip: vi.fn<MotionRenderer["clip"]>(async () => ({
+      video: Buffer.from("clip"),
       poster: Buffer.from("poster"),
-      last: Buffer.from("last"),
     })),
+    join: vi.fn<MotionRenderer["join"]>(async () => Buffer.from("0123456789")),
   };
   const repository = new SqliteMotionPieceRepository(db.db);
   const service = new MotionService(
@@ -227,16 +266,16 @@ async function fixture() {
       },
       { timeout: 15_000, interval: 25 },
     );
-  const create = (start: "new" | "reuse" | "develop") =>
+  const create = (start: "new" | "reuse" | "develop", from = "ink-eyes-open") =>
     service.create("project", {
       start,
-      from: start === "new" ? null : "ink-eyes-open",
+      from: start === "new" ? null : from,
       photoIds: ["a", "b"],
       line: "目が合った",
     });
   /** From nothing to a finished film. */
-  const finish = async (start: "new" | "reuse" | "develop") => {
-    const { id } = await create(start);
+  const finish = async (start: "new" | "reuse" | "develop", from?: string) => {
+    const { id } = await create(start, from);
     await settled(id, "planned");
     await service.approve("project", id, {});
     return settled(id, "ready");
@@ -245,6 +284,7 @@ async function fixture() {
     deps,
     library,
     base,
+    film,
     say,
     ask,
     draw,
@@ -344,19 +384,19 @@ describe("making a new motion", () => {
     const asked = prompts(f.ask, "compose");
     expect(asked).toHaveLength(3);
     expect(asked[1]).toContain("line 3: syntax error");
-    expect(asked[2]).toContain("must be exactly the whole photo");
+    expect(asked[2]).toContain("must be exactly the photo, whole");
   });
 
   it("stops after a few corrections and never draws an image twice", async () => {
     const f = await fixture();
-    f.say.compose = { ...f.base, sounds: [] };
+    f.say.compose = { ...f.film, sounds: [] };
     const { id } = await f.create("new");
     await f.settled(id, "planned");
     await f.service.approve("project", id, {});
     const failed = await f.settled(id, "failed");
     expect(failed).toMatchObject({ failedAt: "composing", imagesMade: 2 });
     expect(prompts(f.ask, "compose")).toHaveLength(4);
-    f.say.compose = f.base;
+    f.say.compose = f.film;
     await f.service.retry("project", id);
     await f.settled(id, "ready");
     expect(f.draw).toHaveBeenCalledTimes(2);
@@ -380,6 +420,117 @@ describe("making a new motion", () => {
     await f.service.approve("project", id, {});
     const piece = await f.settled(id, "failed Stopped.");
     expect(piece).toMatchObject({ failedAt: "drawing", imagesMade: 1 });
+  });
+});
+
+describe("one motion for the whole film", () => {
+  const shared = (m: Motion) => ({
+    ...motionCore(m),
+    fixed: m.params.filter((p) => p.picture === null && p.kind !== "track"),
+  });
+
+  it("differs from photo to photo only in what was measured there", async () => {
+    const f = await fixture();
+    const { film, id } = await f.finish("new");
+    // Written once, on the second photo, then placed on the other one.
+    expect(prompts(f.ask, "compose")).toHaveLength(1);
+    expect(prompts(f.ask, "place")).toHaveLength(1);
+    const shots = f.renderer.clip.mock.calls.map(([shot]) => shot);
+    expect(shots).toHaveLength(2);
+    expect(shared(shots[0]!.motion)).toEqual(shared(f.film));
+    expect(shared(shots[1]!.motion)).toEqual(shared(f.film));
+    expect(film!.scenes.map((s) => [s.photoId, s.anchor, s.focus])).toEqual([
+      ["a", "測った場所", [111, 222]],
+      ["b", "川", f.film.params.find((p) => p.name === "focus")!.values[0]],
+    ]);
+    // A switch is offered only for what the photo has.
+    const parts = film!.scenes.map((s) => s.parts.map((p) => p.label));
+    expect(parts[0]).not.toContain("灯り");
+    expect(parts[1]).toContain("灯り");
+    // Each turn starts from the photo before it, so there is no cut.
+    expect(shots[1]!.pictures.earlier).toEqual(shots[0]!.pictures.photo);
+    expect(f.repository.find("project", id)!.scenes).toHaveLength(2);
+  });
+
+  it("refuses a photo that wants its own timing or leaves something unmeasured", async () => {
+    const f = await fixture();
+    const good = f.say.scene;
+    f.ask.mockImplementationOnce(async () => ({
+      value: f.say.filmPlan,
+      model: "stub",
+    }));
+    const { id } = await f.create("reuse", "watercolor-relay");
+    await f.settled(id, "planned");
+    f.say.scene = {
+      ...good,
+      params: [
+        ...good.params.filter((p) => p.name !== "sway"),
+        { name: "arrive", values: [[2]] },
+      ],
+    };
+    await f.service.approve("project", id, {});
+    const failed = await f.settled(id, "failed");
+    expect(failed.error).toMatch(/"arrive" is the same for the whole film/);
+    expect(failed.error).toMatch(/"sway" is missing/);
+  });
+
+  it("renders only the scene a person changed, without the AI", async () => {
+    const f = await fixture();
+    const { id, film } = await f.finish("reuse", "watercolor-relay");
+    expect(prompts(f.ask, "compose")).toEqual([]);
+    const asked = f.ask.mock.calls.length;
+    const plainAdjust = film!.scenes.map((s) => s.adjust);
+    const { settings } = film!;
+    f.renderer.clip.mockClear();
+
+    const moved = [
+      plainAdjust[0]!,
+      { strength: 0.5, length: 1.5, focus: [500, 600], off: ["sway"] },
+    ] as typeof plainAdjust;
+    await f.service.adjust("project", id, { settings, scenes: moved });
+    const ready = await f.settled(id, "ready");
+    expect(f.ask).toHaveBeenCalledTimes(asked);
+    expect(f.renderer.clip).toHaveBeenCalledTimes(1);
+    const [{ motion, seconds }] = f.renderer.clip.mock.calls[0]!;
+    const value = (name: string) =>
+      motion.params.find((p) => p.name === name)!.values;
+    expect([value("focus"), value("strength"), value("sway")]).toEqual([
+      [[500, 600]],
+      [[0.5]],
+      [],
+    ]);
+    expect(seconds).toBeCloseTo(f.film.seconds * 1.5);
+    expect(ready.film!.scenes[1]!.adjust).toEqual(moved[1]);
+    expect(ready.canSave).toBe(false);
+
+    // A setting of the whole film reaches every scene.
+    f.renderer.clip.mockClear();
+    await f.service.adjust("project", id, {
+      settings: { strength: 1.4, length: 1 },
+      scenes: moved,
+    });
+    await f.settled(id, "ready");
+    expect(f.renderer.clip).toHaveBeenCalledTimes(2);
+
+    await expect(
+      f.service.adjust("project", id, {
+        settings: { strength: 9, length: 1 },
+        scenes: moved,
+      }),
+    ).rejects.toThrow(/out of range/);
+  });
+
+  it("keeps the film and its settings when an adjustment fails", async () => {
+    const f = await fixture();
+    const before = await f.finish("new");
+    f.renderer.clip.mockRejectedValueOnce(new Error("no space"));
+    await f.service.adjust("project", before.id, {
+      settings: { strength: 0.5, length: 1 },
+      scenes: before.film!.scenes.map((s) => s.adjust),
+    });
+    const after = await f.settled(before.id, "ready no space");
+    expect(after.film).toEqual(before.film);
+    expect(after.videoUrl).toBe(before.videoUrl);
   });
 });
 
@@ -408,8 +559,11 @@ describe("changing a finished film", () => {
   it("keeps the finished film when the change fails", async () => {
     const f = await fixture();
     const before = await f.finish("new");
-    f.renderer.video.mockRejectedValueOnce(new Error("no space"));
-    f.say.review = { good: true, remarks: "x", motion: f.base, params: [] };
+    f.renderer.join.mockRejectedValueOnce(new Error("no space"));
+    f.say.filmReview = {
+      ...{ good: true, remarks: "x", scenes: [] },
+      motion: { ...f.film, common: `${f.film.common}\n// calmer` },
+    };
     await f.service.revise("project", before.id, "もっと静かに");
     const after = await f.settled(before.id, "ready no space");
     expect(after).toMatchObject({
