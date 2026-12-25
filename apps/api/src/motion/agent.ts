@@ -3,7 +3,7 @@ import { runCodexJsonGeneration } from "../agent-runtime/stateless/codex-json-ge
 import type { AgentRuntimeSelection } from "../agent-runtime/runtime-config";
 
 export type MotionQuestion = {
-  task: "plan" | "compose" | "place" | "review" | "story" | "read";
+  task: "plan" | "compose" | "place" | "review" | "story" | "read" | "look";
   prompt: string;
   schema: Record<string, unknown>;
   /** JPEG images, in the order the prompt names them. */
@@ -22,6 +22,7 @@ const TIMEOUT_MS = {
   review: 1_500_000,
   story: 400_000,
   read: 240_000,
+  look: 400_000,
 };
 
 /** One-off calls to the runtime chosen in Settings. The CLI gets no tools and no project files. */
