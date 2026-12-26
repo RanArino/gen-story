@@ -1,3 +1,5 @@
+import type { PersonFilm } from "./person-film";
+
 /**
  * A motion is a short film described as data: drawings, when each part of a drawing appears,
  * shaders and sounds. Everything that depends on a particular photo lives in `params`
@@ -544,6 +546,8 @@ export function sceneMotion(
 export const MOTION_PIECE_STATES = [
   "planning",
   "planned",
+  "casting",
+  "cast",
   "drawing",
   "composing",
   "rendering",
@@ -553,7 +557,7 @@ export const MOTION_PIECE_STATES = [
 export type MotionPieceState = (typeof MOTION_PIECE_STATES)[number];
 /** States in which the pipeline is working and the piece cannot be changed. */
 export function isMotionPieceBusy(state: MotionPieceState): boolean {
-  return !["planned", "ready", "failed"].includes(state);
+  return !["planned", "cast", "ready", "failed"].includes(state);
 }
 export type MotionStart = "new" | "reuse" | "develop";
 export type MotionPlan = {
@@ -568,10 +572,16 @@ export type MotionPlan = {
   /** What the AI intends for each photo, in order; null for a motion that is not repeated. */
   scenes: { anchor: string; variation: string }[] | null;
 };
+export const MOTION_MODES = ["place", "person"] as const;
+/** A film of places, or a film in which an invented person appears. */
+export type MotionMode = (typeof MOTION_MODES)[number];
 export type MotionPiece = {
   id: string;
   projectId: string;
   createdAt: string;
+  mode: MotionMode;
+  /** Everything a film with a person has of its own; null for a film of places. */
+  person: PersonFilm | null;
   start: MotionStart;
   /** The saved motion this piece reuses or develops. */
   from: string | null;

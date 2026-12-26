@@ -1275,11 +1275,20 @@
   },
   "motion": {
     "title": "Motion",
-    "subtitle": "The AI sets one style, motion and sound for the whole film, then finds where it starts and what moves in each photo. You can make small changes at the end.",
+    "subtitle": "Turns your photos into drawings that move: films of places, or a story with an invented person.",
     "loading": "Loading…",
     "needsRuntime": "To make motion, choose Claude or Codex as the AI runtime in Settings.",
     "works": "Films",
     "make": "Make",
+    "chooseMode": "What to make",
+    "mode": {
+      "place": "Places only",
+      "person": "With a person"
+    },
+    "modeHint": {
+      "place": "Your photos become drawings, and the drawings themselves move.",
+      "person": "A moving comic: an invented person stands in your places and tells a story. Walking feet and a speaking mouth are seen near. The story is agreed in words first."
+    },
     "chooseStart": "1. Where to start",
     "startNew": "A new motion",
     "startNewHint": "The AI looks at your photos and designs a new style and motion that runs through the whole film.",
@@ -1307,6 +1316,8 @@
     "state": {
       "planning": "Planning",
       "planned": "Waiting for you",
+      "casting": "Drawing the person",
+      "cast": "Waiting for you",
       "drawing": "Drawing",
       "composing": "Making the motion",
       "rendering": "Exporting",
@@ -1325,10 +1336,16 @@
     },
     "working": {
       "read": "Looking at the photos",
+      "story": "Working on the story (a few minutes)",
+      "read-story": "Reading it as a first-time viewer",
       "draw": "Drawing (a few minutes per picture)",
       "write": "Building the motion and sound (can take over ten minutes)",
       "check": "Checking real frames and correcting",
-      "render": "Exporting the video"
+      "render": "Exporting the video",
+      "draw-person": "Drawing the person (a few minutes)",
+      "draw-near": "Drawing the near picture (a few minutes)",
+      "measure": "Finding where the person stands and how large (a few minutes)",
+      "watch": "Watching the film as a first-time viewer"
     },
     "stop": "Stop",
     "stopping": "Stopping. A picture that is being drawn is kept when it is finished.",
@@ -1387,6 +1404,93 @@
       "apply": "{count, plural, =0 {Apply changes} one {Apply changes (export # scene)} other {Apply changes (export # scenes)}}",
       "applyHint": "Uses no AI and no new image.",
       "moved": "the place you chose"
+    },
+    "person": {
+      "state": {
+        "planning": "Writing the story",
+        "planned": "Story ready for you"
+      },
+      "choosePhotos": "1. Choose photos (1 to {max})",
+      "photosHint": "The photos are the places of the story. It has 3 to 5 pages and uses every photo you choose, in the order the story needs.",
+      "chooseExpression": "3. The face",
+      "expression": {
+        "show": "Show the expression",
+        "hide": "Hide the expression"
+      },
+      "expressionHint": {
+        "show": "When the person is near, eyes and mouth are drawn. The mouth moves when they speak.",
+        "hide": "The eyes are never seen; the mouth or the posture tells. When they speak, only the mouth is seen, large. The AI chooses a way that suits the drawing, and it is drawn that way from the start."
+      },
+      "line": "4. What it should tell (optional)",
+      "linePlaceholder": "For example: at last they meet the one who always walked ahead",
+      "askStory": "Ask for a story",
+      "step": {
+        "planning": "Story",
+        "casting": "Person",
+        "drawing": "Drawings",
+        "composing": "Pages",
+        "rendering": "Export"
+      },
+      "message": "What this film tells",
+      "page": "Page {number}",
+      "placeOfPage": "The place of page {number}",
+      "action": {
+        "absent": "Nobody is there",
+        "stand": "Stands, seen from behind",
+        "walkAway": "Goes on, farther and farther; we see the feet walk",
+        "walkAwayAndStop": "Goes a few steps on and stays; we see the feet walk",
+        "lookUp": "Stands and looks up",
+        "lookAside": "Stands and looks aside"
+      },
+      "says": "Seen near, says “{text}”",
+      "heardAs": "What a first-time viewer takes from it",
+      "who": "Person",
+      "look": "Style",
+      "talk": "Working out the story",
+      "by": {
+        "creator": "You",
+        "ai": "AI"
+      },
+      "answer": "What is wrong or missing",
+      "answerPlaceholder": "For example: let them not meet in the end",
+      "sendAnswer": "Send and change the story",
+      "changeFailed": "The change could not be made. Everything is as it was.",
+      "chooseCharacter": "2. The person",
+      "newCharacter": "Someone new",
+      "newCharacterHint": "The AI invents them for the story. Once you accept them they are saved, and you can choose them for the next film.",
+      "images": {
+        "none": "no new images",
+        "exact": "{needed, plural, one {# new image} other {# new images}}",
+        "range": "{needed, plural, one {# new image} other {# new images}}, at most {max}"
+      },
+      "place": "The picture of place {number}",
+      "approveStory": "Draw the person for this story ({images})",
+      "approveStoryHint": "After you accept the person, the places and the near picture are drawn ({images} then). New images use your Codex allowance.",
+      "approveFilm": "Make this film ({images})",
+      "sheet": "Drawing sheet of the person: {who}",
+      "moves": "How they move",
+      "move": {
+        "stand": "Stands",
+        "walk": "Walks (feet)",
+        "lookUp": "Looks up",
+        "lookAside": "Looks aside"
+      },
+      "approveCast": "Make the film with this person ({images})",
+      "approveCastHint": "They are saved, and you can choose them for the next film.",
+      "redraw": "What should be drawn differently",
+      "redrawPlaceholder": "For example: a slightly brighter navy jacket",
+      "sendRedraw": "Draw the person again ({images})",
+      "savedPerson": "Saved. You can choose them for the next film.",
+      "seenAs": "What someone took from the film, seeing it for the first time",
+      "pages": "The story",
+      "change": "What you noticed while watching",
+      "changePlaceholder": "For example: let the last page stay silent a little longer",
+      "changeHint": "Changes to words, movement or order need no new images. When a change does, you see how many before you decide.",
+      "pending": "A change waiting for you",
+      "applyPending": "Make this change ({images})",
+      "declinePending": "Leave it as it is",
+      "continue": "Continue ({images})",
+      "existingHint": "You can use pictures made earlier for the places. If somebody is already drawn in one, they stay in the film."
     }
   }
 }

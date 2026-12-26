@@ -33,4 +33,7 @@ film-making-idea/
 
 # Saved motions hold previews made from personal photos.
 /data/motions/
+
+# People saved from films with a person.
+/data/characters/
 /apps/web/test-results/

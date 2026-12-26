@@ -1,0 +1,65 @@
+.cast {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 20px;
+  min-width: 0;
+}
+.sheet {
+  flex: 1 1 320px;
+  width: 100%;
+  min-width: 0;
+  max-width: 560px;
+  height: auto;
+  border: 1px solid #dce3df;
+  border-radius: 8px;
+  background: #f8f5ee;
+}
+.moves {
+  flex: 0 0 240px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 13px;
+}
+.moves legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 700;
+}
+/* Its size is also in PersonCast.tsx, which stands the person on the ground line. */
+.stage {
+  position: relative;
+  box-sizing: content-box;
+  width: 240px;
+  height: 334px;
+  margin-bottom: 10px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #f8f5ee;
+}
+.stage img {
+  position: absolute;
+  max-width: none;
+}
+.stage[data-move="walk"] img + img {
+  opacity: 0;
+}
+/* Walking runs only after it is chosen. Two steps, as long as in the film. */
+@media (prefers-reduced-motion: no-preference) {
+  .stage[data-move="walk"] img {
+    animation: in-turn 0.92s step-end infinite;
+  }
+  .stage[data-move="walk"] img + img {
+    animation-delay: -0.46s;
+  }
+}
+@keyframes in-turn {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}

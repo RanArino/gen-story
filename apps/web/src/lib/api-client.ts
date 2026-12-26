@@ -1249,13 +1249,20 @@ export async function getMotionStudio(
 }
 export async function createMotion(
   projectId: string,
-  input: {
-    start: MotionPiece["start"];
-    from: string | null;
-    photoIds: string[];
-    line: string;
-    realPhotos: MotionPiece["realPhotos"];
-  },
+  input: { photoIds: string[]; line: string } & (
+    | {
+        mode: "place";
+        start: MotionPiece["start"];
+        from: string | null;
+        realPhotos: MotionPiece["realPhotos"];
+      }
+    | {
+        mode: "person";
+        expression: NonNullable<MotionPiece["person"]>["expression"];
+        /** A saved person, or null for a new one. */
+        character: string | null;
+      }
+  ),
 ): Promise<MotionPiece> {
   return request("POST", motionBase(projectId), input);
 }
@@ -1291,7 +1298,7 @@ export async function adjustMotion(
 export async function controlMotion(
   projectId: string,
   pieceId: string,
-  action: "retry" | "cancel" | "save",
+  action: "retry" | "cancel" | "save" | "decline",
 ): Promise<unknown> {
   return request("POST", `${motionBase(projectId)}/${pieceId}/${action}`);
 }

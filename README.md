@@ -3,7 +3,8 @@
 A locally-run demo app for turning your photos into AI-powered story visuals.
 Upload photos, build a storyboard, generate an AI image per scene, and review
 the results, then create and download films from the Film stage. The Motion screen
-makes short drawn films whose style, movement and sound are designed for your photos.
+makes short drawn films from your photos: either the places themselves move, or an
+invented person walks through them and tells a story.
 
 This repository is published as a **public demo**: it runs entirely on your own
 machine (local SQLite + local file storage) and needs no cloud setup. See
@@ -262,7 +263,9 @@ The Photos client updates memories with `PATCH /api/photo-assets/:photoAssetId` 
 
 Open **Motion** in a project. It needs the Codex or Claude runtime in Settings, a signed-in Codex CLI for new drawings, plus Chrome and FFmpeg.
 
-A film has one motion: one drawing style, one timing, one palette and one set of sounds, repeated for every photo. Each photo grows out of the one before it. The AI looks at each photo and decides only where the motion works from and what moves there.
+Choose what to make: **Places only**, or [**With a person**](#films-with-a-person).
+
+A film of places has one motion: one drawing style, one timing, one palette and one set of sounds, repeated for every photo. Each photo grows out of the one before it. The AI looks at each photo and decides only where the motion works from and what moves there.
 
 You choose whether the real photos appear: **Never** (the default, the film stays drawn and each drawing grows out of the one before), **Only the last one**, or **After every drawing**. A finished film can be switched without the AI; only the turns that change are exported again. The three motions with a fixed number of photos were written around the photo they end on, so they show it unless you choose otherwise when you start the film.
 
@@ -286,6 +289,22 @@ A saved motion is a folder in `data/motions/<name>/`:
 Four motions ship in `packages/infrastructure/assets/motions/`. `watercolor-relay` takes any number of photos; the other three were made for one, two and three photos and have no per-photo adjustment. Reuse changes only measured values and what the drawings show; shaders, times, colours, maps and sounds stay identical. The AI writes shaders and data, never programs. They run in a sandboxed Chrome that can reach only the renderer.
 
 The client reads `GET /api/projects/:projectId/motion` and starts a film with `POST` to the same path. `POST /api/projects/:projectId/motion/:pieceId/{approve,retry,revise,adjust,cancel,save}` controls it, `DELETE` removes it, and `GET .../film` returns the MP4. Library previews are under `GET /api/motions/:slug/{preview.mp4,preview.jpg}`.
+
+### Films with a person
+
+A film with a person is a moving comic of 3 to 5 pages, about 15 to 25 seconds. An invented person stands in the places of your photos, and few words tell a small story. Seen whole they are almost still; walking feet and a speaking mouth are seen near. No AI video model is used: every picture is drawn once and moved by the app.
+
+1. Choose **With a person**, one to five photos, a new or a saved person, and whether the expression is shown. **Hide the expression** draws the person so that the eyes are never seen, and shows the mouth alone while they speak; the AI chooses a way that suits the drawing, such as a frame that ends below the eyes or light from behind. If you like, write what the film should tell.
+2. The AI writes the story in words: what it tells, each page, and what someone who was not told it takes from it. Answer in your own words until it is right. No image is generated yet.
+3. **Draw the person for this story** draws a sheet with four sides and five poses (2 new images, at most 3). Look at how they stand, how their feet walk and how they look up. Accept them, or ask for something to be drawn differently.
+4. **Make the film with this person** draws one empty place per photo and, when the story has one, a near picture of the face. Pictures already made from a photo can be used for its place. The AI measures where the person stands and how large, looks at real frames, and corrects them.
+5. Watch the film. Beside it you read what someone who saw it for the first time took from it. Say what you noticed: changes to words, movement and order use no new images. A change that needs images waits, says how many, and the finished film stays until the new one is done.
+
+Every button that makes images names how many are needed and how many at most, because a drawing that cannot be used is drawn again.
+
+An accepted person is saved in `data/characters/<name>/` (`character.json`, `sheet.png`, and one folder of poses per drawing style) and can be chosen for another film. In a style they were drawn in before, they cost no new image. `packages/infrastructure/assets/motion-guide/` holds the rules the AI follows for the story (`STORY.md`), for a body that moves like a person's (`MOVEMENT.md`) and for the face (`FACE.md`).
+
+`POST /api/projects/:projectId/motion` takes `mode: "person"` with `photoIds`, `line`, `expression` and `character`. `approve`, `retry`, `revise` and `cancel` work as above; `decline` drops a change that waits. `GET /api/characters/:slug/sheet.png` returns the sheet of a saved person.
 
 ## Maintenance Scripts
 

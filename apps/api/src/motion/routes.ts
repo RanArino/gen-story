@@ -1,5 +1,10 @@
 import { readFile } from "node:fs/promises";
-import { MOTION_LIMITS, MOTION_REAL_PHOTOS } from "@gen-story/domain";
+import {
+  FACE_CHOICES,
+  MOTION_LIMITS,
+  MOTION_REAL_PHOTOS,
+  PERSON_FILM_LIMITS,
+} from "@gen-story/domain";
 import { z } from "zod";
 import type { ApiDependencies } from "../app/create-api-context";
 import { readJsonBody, sendJson } from "../http/json";
@@ -7,13 +12,24 @@ import { sendRanged } from "../http/ranged";
 import { getParam, type RouteHandler, type Router } from "../http/router";
 import { MotionRequestError } from "./service";
 
+const line = z.string().trim().max(400).default("");
 const createSchema = z
   .object({
+    mode: z.literal("place").default("place"),
     start: z.enum(["new", "reuse", "develop"]),
     from: z.string().max(80).nullable().default(null),
     photoIds: z.array(z.string().min(1)).min(1).max(MOTION_LIMITS.filmPhotos),
-    line: z.string().trim().max(400).default(""),
+    line,
     realPhotos: z.enum(MOTION_REAL_PHOTOS).default("none"),
+  })
+  .strict();
+const createWithPersonSchema = z
+  .object({
+    mode: z.literal("person"),
+    photoIds: z.array(z.string().min(1)).min(1).max(PERSON_FILM_LIMITS.photos),
+    line,
+    expression: z.enum(FACE_CHOICES),
+    character: z.string().max(80).nullable().default(null),
   })
   .strict();
 const approveSchema = z
@@ -99,6 +115,21 @@ export function registerMotionRoutes(router: Router, deps: ApiDependencies) {
     }),
   );
 
+  router.add(
+    "GET",
+    "/api/characters/:slug/sheet.png",
+    guarded(async (_req, res, params) => {
+      const sheet = await (async () =>
+        service.characters.sheet(getParam(params, "slug")))().catch(() => null);
+      if (!sheet) return fail(res, 404, "not_found", "Person not found.");
+      res.writeHead(200, {
+        "content-type": "image/png",
+        "cache-control": "private, no-cache",
+      });
+      res.end(sheet);
+    }),
+  );
+
   const base = "/api/projects/:projectId/motion";
   router.add(
     "GET",
@@ -110,13 +141,18 @@ export function registerMotionRoutes(router: Router, deps: ApiDependencies) {
   router.add(
     "POST",
     base,
-    guarded(async (req, res, _params, id) =>
+    guarded(async (req, res, _params, id) => {
+      const input = z
+        .union([createWithPersonSchema, createSchema])
+        .parse(await readJsonBody(req));
       sendJson(
         res,
         202,
-        await service.create(id, createSchema.parse(await readJsonBody(req))),
-      ),
-    ),
+        await (input.mode === "person"
+          ? service.createWithPerson(id, input)
+          : service.create(id, input)),
+      );
+    }),
   );
   router.add(
     "DELETE",
@@ -155,6 +191,14 @@ export function registerMotionRoutes(router: Router, deps: ApiDependencies) {
         202,
         await service.revise(id, getParam(params, "pieceId"), request),
       );
+    }),
+  );
+  router.add(
+    "POST",
+    `${base}/:pieceId/decline`,
+    guarded(async (_req, res, params, id) => {
+      await service.decline(id, getParam(params, "pieceId"));
+      sendJson(res, 200, {});
     }),
   );
   router.add(

@@ -1,11 +1,15 @@
 import { loadFilmTemplateCatalog } from "@gen-story/infrastructure/film";
-import { MotionLibrary } from "@gen-story/infrastructure/motion";
+import {
+  CharacterLibrary,
+  MotionLibrary,
+} from "@gen-story/infrastructure/motion";
 import { FilmService } from "../film/service";
 import { SqliteFilmRepository } from "../film/repository";
 import { SqliteFilmDirectionRepository } from "../film/direction-repository";
 import { AgentFilmDirectionPlanner } from "../film/direction-planner";
 import { runCodexImageGeneration } from "../agent-runtime/stateless/codex-image-generation";
 import { CliMotionAgent } from "../motion/agent";
+import { pictureSizeText } from "../motion/pictures";
 import { SqliteMotionPieceRepository } from "../motion/repository";
 import { MotionService } from "../motion/service";
 import { mkdirSync } from "node:fs";
@@ -356,16 +360,14 @@ export function createApiContext(
       new SqliteMotionPieceRepository(client.db),
       // Saved motions live beside the database: data/motions by default.
       new MotionLibrary(resolve(dirname(client.sqlite.name), "motions")),
+      new CharacterLibrary(resolve(dirname(client.sqlite.name), "characters")),
       new CliMotionAgent(() => agentRuntime.selection),
       // Drawings always come from the Codex login, also when Claude writes the motion.
-      (prompt, images, format) =>
+      (prompt, images, size) =>
         runCodexImageGeneration({
           prompt,
           images,
-          size:
-            format === "portrait"
-              ? "1152x1536 (portrait 3:4)"
-              : "1536x1152 (landscape 4:3)",
+          size: pictureSizeText(size),
           quality: "high",
           timeoutMs: 420_000,
         }),

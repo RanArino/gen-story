@@ -1,0 +1,199 @@
+.story {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.story p,
+.story dl,
+.story dd {
+  margin: 0;
+}
+.story h4 {
+  margin: 0 0 4px;
+  color: #536b5c;
+  font-size: 13px;
+}
+.message {
+  color: #18241d;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+.change {
+  color: #536b5c;
+}
+
+/* One card per page, read from left to right like the film */
+.pages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr));
+  gap: 20px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pages li {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+}
+.picture {
+  display: flex;
+  gap: 10px;
+  height: 200px;
+  padding: 10px;
+  border: 1px solid #dce3df;
+  border-radius: 8px;
+  background: #f8f5ee;
+}
+.picture img {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  height: 100%;
+  border-radius: 4px;
+  object-fit: contain;
+}
+.story .words {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  height: 100%;
+  margin-left: auto;
+  color: #2b2723;
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.6;
+  writing-mode: vertical-rl;
+}
+.says {
+  padding-left: 10px;
+  border-left: 3px solid #91b69e;
+}
+.adds {
+  color: #536b5c;
+  font-size: 13px;
+}
+.facts {
+  display: grid;
+  gap: 8px;
+}
+.facts > div {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  gap: 12px;
+}
+.facts dt {
+  color: #536b5c;
+  font-weight: 700;
+}
+.heard {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #f0f5f1;
+}
+.heard dt {
+  color: #536b5c;
+  font-size: 13px;
+  font-weight: 700;
+}
+.saved {
+  display: block;
+  color: #536b5c;
+  font-size: 13px;
+}
+.folded > summary {
+  margin-bottom: 14px;
+  color: #294f3d;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* A change that waits beside the finished film */
+.pending {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid #294f3d;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.pending h4,
+.pending p {
+  margin: 0;
+}
+
+/* The conversation */
+.talk {
+  display: grid;
+  gap: 14px;
+}
+.talk ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.talk li {
+  display: grid;
+  gap: 2px;
+  max-width: 85%;
+  padding: 8px 12px;
+  border: 1px solid #dce3df;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.talk li[data-by="creator"] {
+  justify-self: end;
+  border-color: #e8efe9;
+  background: #e8efe9;
+}
+.talk li strong {
+  color: #536b5c;
+  font-size: 12px;
+}
+.talk form {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.talk label {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  font-weight: 700;
+}
+.talk .hint {
+  margin: 0;
+  color: #5a6a7e;
+  font-size: 13px;
+}
+.talk textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #b9c6be;
+  border-radius: 8px;
+  color: #152033;
+  font: inherit;
+  font-weight: 400;
+  resize: vertical;
+}
+@media (max-width: 760px) {
+  .message {
+    font-size: 19px;
+  }
+  .facts > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}

@@ -4,6 +4,7 @@ import {
   MOTION_SOUND_SHAPES,
   MOTION_STROKE_ORDERS,
   MOTION_VOICES,
+  PERSON_ACTIONS,
 } from "@gen-story/domain";
 
 type Schema = Record<string, unknown>;
@@ -152,4 +153,87 @@ export const REVIEW_PLACEMENT_SCHEMA = object({
   good: { type: "boolean" },
   remarks: text,
   params: placement,
+});
+
+// ---- Films with a person
+const lines = list(text);
+const storyFields = {
+  title: text,
+  message: text,
+  change: text,
+  look: text,
+  who: text,
+  technique: text,
+  figure: text,
+  pages: list(
+    object({
+      photo: integer,
+      action: oneOf(PERSON_ACTIONS),
+      words: lines,
+      closeUp: orNull(object({ says: lines, endsOn: text })),
+      adds: text,
+    }),
+  ),
+};
+export const STORY_SCHEMA = object({
+  slug: text,
+  ...storyFields,
+  question: orNull(text),
+});
+export const REVISED_STORY_SCHEMA = object({
+  said: text,
+  ...storyFields,
+  question: orNull(text),
+});
+export const READER_SCHEMA = object({ tells: text });
+export const COMPARE_SCHEMA = object({
+  same: { type: "boolean" },
+  story: orNull(object(storyFields)),
+});
+/** A change to a finished film: the story, and pages whose place should look different. */
+export const CHANGED_FILM_SCHEMA = object({
+  said: text,
+  ...storyFields,
+  question: orNull(text),
+  places: list(object({ page: integer, wish: text })),
+});
+const yes: Schema = { type: "boolean" };
+export const TECHNIQUE_SCHEMA = object({ look: text, technique: text });
+export const RECAST_SCHEMA = object({
+  said: text,
+  ...{ who: text, figure: text, look: text, technique: text },
+});
+const side = { type: "string", enum: ["left", "right", "none"] };
+export const CHECK_POSES_SCHEMA = object({
+  soles: list(side),
+  ...{ eyeVisible: yes, faults: lines, remarks: text },
+});
+export const NEAR_SCHEMA = object({ way: text, speaks: yes, prompt: text });
+export const CHECK_NEAR_SCHEMA = object({
+  impression: text,
+  ...{ eyeVisible: yes, damaged: yes, samePerson: yes, use: yes },
+  ...{ reason: text, remarks: text },
+});
+const point = list(number);
+export const MEASURE_SCHEMA = object({
+  horizon: number,
+  figure: orNull(
+    object({
+      ...{ why: text, feet: point, head: number },
+      ...{ toward: orNull(point), ahead: orNull(point) },
+    }),
+  ),
+  light: object({
+    tint: point,
+    side: number,
+    rim: orNull(point),
+    night: yes,
+    shadowLean: number,
+    shadowStrength: number,
+  }),
+  ...{ leaves: values, water: values, sky: values, lamps: values },
+});
+export const REVIEW_PAGES_SCHEMA = object({
+  remarks: text,
+  pages: list(object({ page: integer, fault: text, measured: MEASURE_SCHEMA })),
 });
