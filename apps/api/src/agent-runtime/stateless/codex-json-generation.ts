@@ -24,6 +24,8 @@ export type CodexJsonGenerationInput = {
   jsonSchema: Record<string, unknown>;
   images?: readonly CodexJsonGenerationImage[];
   model?: string;
+  /** Lets this one question search the web as it is now. */
+  webSearch?: boolean;
   timeoutMs?: number;
   signal?: AbortSignal;
   environment?: NodeJS.ProcessEnv;
@@ -83,6 +85,7 @@ async function invokeCodexOnce(
       outputPath,
       "-C",
       scratchDir,
+      ...(input.webSearch ? ["-c", 'web_search="live"'] : []),
       ...(input.model ? ["-m", input.model] : []),
       ...imageArgs,
       // `--` is required: `-i <FILE>...` is a variadic clap argument, and

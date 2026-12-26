@@ -24,6 +24,8 @@ export type ClaudeJsonGenerationInput = {
   jsonSchema: Record<string, unknown>;
   images?: readonly ClaudeJsonGenerationImage[];
   model?: string;
+  /** Lets this one question search the web. Without it the call has no tools. */
+  webSearch?: boolean;
   timeoutMs?: number;
   signal?: AbortSignal;
   environment?: NodeJS.ProcessEnv;
@@ -111,7 +113,7 @@ async function invokeClaudeOnce(
       "--json-schema",
       JSON.stringify(input.jsonSchema),
       "--tools",
-      "",
+      input.webSearch ? "WebSearch" : "",
       "--no-session-persistence",
       "--permission-mode",
       "bypassPermissions",
