@@ -306,6 +306,10 @@ export {
   REPEATABLE_PICTURES,
   sceneMotion,
   scenePlacementProblems,
+  BEAT_PARAM,
+  tempoOf,
+  turnInBars,
+  withBeat,
 } from "./motion";
 export type {
   Motion,
@@ -324,4 +328,6 @@ export type {
   MotionFilmSettings,
   MotionRealPhotos,
   MotionSettings,
+  MotionSong,
+  SongReading,
 } from "./motion";

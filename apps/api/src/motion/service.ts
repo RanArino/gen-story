@@ -1627,6 +1627,7 @@ function newPiece(
     from: null,
     photoIds: input.photoIds,
     line: input.line.trim(),
+    song: null,
     state: "planning",
     failedAt: null,
     error: null,

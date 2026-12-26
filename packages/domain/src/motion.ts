@@ -473,6 +473,8 @@ export type MotionScene = {
   anchor: string;
   variation: string;
   params: MotionPlacement["params"];
+  /** How strongly things move here, chosen by the AI for a song; 1 when it is left out. */
+  strength?: number;
   adjust: MotionAdjust;
   /** The rendered scene, used again while nothing in it changes. */
   clip: { hash: string; videoKey: string; posterKey: string } | null;
@@ -520,10 +522,11 @@ export function scenePlacementProblems(
 /** The film's motion on one photo, with the creator's adjustments, and how long it takes. */
 export function sceneMotion(
   film: Motion,
-  scene: Pick<MotionScene, "params" | "adjust">,
+  scene: Pick<MotionScene, "params" | "strength" | "adjust">,
   settings: MotionSettings,
 ): { motion: Motion; seconds: number } {
   const { adjust } = scene;
+  const strength = (scene.strength ?? 1) * settings.strength * adjust.strength;
   const placed = applyPlacement(film, scene, []);
   return {
     motion: {
@@ -532,7 +535,7 @@ export function sceneMotion(
         if (p.name === "strength")
           return {
             ...p,
-            values: [[p.values[0]![0]! * settings.strength * adjust.strength]],
+            values: [[p.values[0]![0]! * strength]],
           };
         if (p.name === "focus" && adjust.focus)
           return { ...p, values: [[...adjust.focus]] };
@@ -540,6 +543,59 @@ export function sceneMotion(
       }),
     },
     seconds: film.seconds * settings.length * adjust.length,
+  };
+}
+
+/** What the AI found out about a song. Its words are described, never quoted. */
+export type SongReading = {
+  title: string;
+  artist: string;
+  /** Beats in a minute; null when no tempo is known. */
+  bpm: number | null;
+  /** Beats in a bar. */
+  beats: number;
+  feeling: string;
+  /** How the song goes from quiet to open. */
+  course: string;
+  /** What can be seen in its words. */
+  scenery: string;
+  sources: string[];
+};
+/** The creator adds the song when they post the film; here only its name is known. */
+export type MotionSong = {
+  /** As the creator typed it. */
+  asked: string;
+  /** Null until it has been looked up. */
+  found: SongReading | null;
+};
+export type SongTempo = { bpm: number; beats: number };
+export function tempoOf(song: MotionSong | null): SongTempo | null {
+  const found = song?.found;
+  return found?.bpm ? { bpm: found.bpm, beats: found.beats } : null;
+}
+/**
+ * The length of one photo's turn that fills 1, 2, 4, 8... bars and is nearest to the motion's
+ * own. Doubling keeps the turns on the phrases of the song, and a source that counts the beat
+ * twice as fast or half as fast leads to the same length.
+ */
+export function turnInBars(
+  seconds: number,
+  { bpm, beats }: SongTempo,
+): { bars: number; seconds: number } {
+  const bar = (60 / bpm) * beats;
+  const bars = 2 ** Math.max(0, Math.round(Math.log2(seconds / bar)));
+  return { bars, seconds: bars * bar };
+}
+/** A motion may ask for the seconds of one beat with a number param of this name. */
+export const BEAT_PARAM = "beat";
+export function withBeat(motion: Motion, seconds: number): Motion {
+  return {
+    ...motion,
+    params: motion.params.map((p) =>
+      p.name === BEAT_PARAM && p.kind === "number"
+        ? { ...p, values: [[seconds]] }
+        : p,
+    ),
   };
 }
 
@@ -568,9 +624,11 @@ export type MotionPlan = {
   style: string;
   motion: string;
   sound: string;
+  /** What was taken from the song, when the creator named one. */
+  song?: string | null;
   pictures: MotionPicture[];
   /** What the AI intends for each photo, in order; null for a motion that is not repeated. */
-  scenes: { anchor: string; variation: string }[] | null;
+  scenes: { anchor: string; variation: string; strength?: number }[] | null;
 };
 export const MOTION_MODES = ["place", "person"] as const;
 /** A film of places, or a film in which an invented person appears. */
@@ -588,6 +646,7 @@ export type MotionPiece = {
   photoIds: string[];
   /** The creator's own words, kept as written. */
   line: string;
+  song: MotionSong | null;
   state: MotionPieceState;
   /** Which step failed, so a retry continues from there. */
   failedAt: Exclude<MotionPieceState, "failed" | "ready"> | null;
