@@ -22,6 +22,8 @@ export type MotionPlanDto = {
   style: string;
   motion: string;
   sound: string;
+  /** What was taken from the song; null without one. */
+  song: string | null;
   drawings: {
     name: string;
     photoId: string;
@@ -139,6 +141,13 @@ export type MotionPieceDto = {
   from: string | null;
   photoIds: string[];
   line: string;
+  /** The song the creator named. Title and artist are null until it was looked up. */
+  song: {
+    asked: string;
+    title: string | null;
+    artist: string | null;
+    bpm: number | null;
+  } | null;
   realPhotos: MotionRealPhotosDto;
   state:
     | "planning"
@@ -174,6 +183,7 @@ export type MotionPieceDto = {
   canSave: boolean;
   progress: {
     step:
+      | "song"
       | "read"
       | "story"
       | "read-story"

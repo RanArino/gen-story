@@ -59,6 +59,7 @@ const piece = (change: Partial<MotionPieceDto>): MotionPieceDto => ({
   from: null,
   photoIds: ["a"],
   line: "",
+  song: null,
   realPhotos: "none",
   state: "ready",
   failedAt: null,
@@ -70,6 +71,7 @@ const piece = (change: Partial<MotionPieceDto>): MotionPieceDto => ({
     style: "s",
     motion: "m",
     sound: "s",
+    song: null,
     drawings: [
       {
         name: "sky",

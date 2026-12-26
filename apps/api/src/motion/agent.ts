@@ -3,7 +3,15 @@ import { runCodexJsonGeneration } from "../agent-runtime/stateless/codex-json-ge
 import type { AgentRuntimeSelection } from "../agent-runtime/runtime-config";
 
 export type MotionQuestion = {
-  task: "plan" | "compose" | "place" | "review" | "story" | "read" | "look";
+  task:
+    | "song"
+    | "plan"
+    | "compose"
+    | "place"
+    | "review"
+    | "story"
+    | "read"
+    | "look";
   prompt: string;
   schema: Record<string, unknown>;
   /** JPEG images, in the order the prompt names them. */
@@ -16,6 +24,7 @@ export interface MotionAgent {
 
 /** Writing a whole motion takes minutes; a plan should not. */
 const TIMEOUT_MS = {
+  song: 240_000,
   plan: 300_000,
   compose: 1_500_000,
   place: 900_000,
@@ -25,7 +34,10 @@ const TIMEOUT_MS = {
   look: 400_000,
 };
 
-/** One-off calls to the runtime chosen in Settings. The CLI gets no tools and no project files. */
+/**
+ * One-off calls to the runtime chosen in Settings. The CLI gets no project files and no tools,
+ * except that the question about a song, which holds nothing but its name, may search the web.
+ */
 export class CliMotionAgent implements MotionAgent {
   constructor(private readonly selection: () => AgentRuntimeSelection) {}
   async ask(question: MotionQuestion) {
@@ -38,6 +50,7 @@ export class CliMotionAgent implements MotionAgent {
       prompt: question.prompt,
       jsonSchema: question.schema,
       images: question.images.map((body) => ({ mimeType: "image/jpeg", body })),
+      webSearch: question.task === "song",
       timeoutMs: TIMEOUT_MS[question.task],
       signal: question.signal,
     };
