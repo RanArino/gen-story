@@ -8,6 +8,9 @@ import {
   REPEATABLE_PICTURES,
   sceneMotion,
   scenePlacementProblems,
+  tempoOf,
+  turnInBars,
+  withBeat,
   type Motion,
   type MotionSound,
 } from "./motion";
@@ -255,5 +258,52 @@ describe("a motion repeated for every photo", () => {
     );
     expect(moved.motion.params[2]!.values).toEqual([[7, 8]]);
     expect(moved.motion.params[4]!.values).toEqual([]);
+    const open = sceneMotion(
+      repeated(),
+      { params, strength: 1.5, adjust: { ...NO_ADJUST, strength: 0.5 } },
+      { strength: 1, length: 1 },
+    );
+    expect(open.motion.params[1]!.values[0]![0]).toBeCloseTo(0.75);
+  });
+});
+
+describe("a film that goes with a song", () => {
+  it("gives every photo whole bars, near the length of the motion", () => {
+    for (let bpm = 40; bpm <= 240; bpm++)
+      for (const beats of [3, 4]) {
+        const { bars, seconds } = turnInBars(8.4, { bpm, beats });
+        expect(Math.log2(bars) % 1).toBe(0);
+        expect(seconds).toBeCloseTo((bars * beats * 60) / bpm);
+        expect(Math.abs(Math.log2(seconds / 8.4))).toBeLessThanOrEqual(0.5);
+      }
+  });
+  it("does not mind a tempo that is counted twice as fast", () => {
+    const [slow, fast] = [72.5, 145].map((bpm) =>
+      turnInBars(8.4, { bpm, beats: 4 }),
+    );
+    expect(slow!.seconds).toBeCloseTo(fast!.seconds);
+    expect([slow!.bars, fast!.bars]).toEqual([2, 4]);
+  });
+  it("tells the beat only to a motion that asks for it", () => {
+    const beat = {
+      ...{ name: "beat", kind: "number" as const, picture: null },
+      ...{ meaning: "", values: [[1]] },
+    };
+    const asks = { ...motion(), params: [...motion().params, beat] };
+    expect(withBeat(asks, 0.5).params.at(-1)!.values).toEqual([[0.5]]);
+    expect(withBeat(motion(), 0.5)).toEqual(motion());
+  });
+  it("has no tempo when none was found", () => {
+    const found = {
+      ...{ title: "t", artist: "a", beats: 4, sources: [] },
+      ...{ feeling: "f", course: "c", scenery: "s" },
+    };
+    const song = (bpm: number | null) => ({
+      asked: "t",
+      found: { ...found, bpm },
+    });
+    expect(tempoOf(song(96))).toEqual({ bpm: 96, beats: 4 });
+    expect(tempoOf(song(null))).toBeNull();
+    expect(tempoOf(null)).toBeNull();
   });
 });

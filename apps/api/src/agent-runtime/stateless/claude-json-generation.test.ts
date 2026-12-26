@@ -137,6 +137,22 @@ describe("runClaudeJsonGeneration", () => {
     );
   });
 
+  it("offers web search, and nothing else, only when it is asked for", async () => {
+    writeFakeClaude(`
+      fs.writeFileSync(process.env.HOME + '/captured-args.json', JSON.stringify(args));
+      process.stdout.write(${JSON.stringify(initEvent())} + '\\n');
+      process.stdout.write(${JSON.stringify(resultEvent({}))} + '\\n');
+      process.exit(0);
+    `);
+
+    await generate({ webSearch: true });
+
+    const args: string[] = JSON.parse(
+      readFileSync(join(homeDir, "captured-args.json"), "utf8"),
+    );
+    expect(args[args.indexOf("--tools") + 1]).toBe("WebSearch");
+  });
+
   it("sends each image as a base64 content block on stdin", async () => {
     writeFakeClaude(`
       const message = JSON.parse(stdinData);

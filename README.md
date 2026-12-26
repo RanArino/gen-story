@@ -269,8 +269,10 @@ A film of places has one motion: one drawing style, one timing, one palette and 
 
 You choose whether the real photos appear: **Never** (the default, the film stays drawn and each drawing grows out of the one before), **Only the last one**, or **After every drawing**. A finished film can be switched without the AI; only the turns that change are exported again. The three motions with a fixed number of photos were written around the photo they end on, so they show it unless you choose otherwise when you start the film.
 
+If you will post a film of places with a song, type the title under **Song**. The AI looks the song up on the web and lets its tempo, its build-up and what its words are about shape the motion; each photo then lasts whole bars of the song (the three motions with a fixed number of photos keep their own timing). The plan names the song that was found and what the AI took from it. The film does not contain the song: add it when you post, so that its chorus begins with the film. Gen Story stores neither its sound nor its lyrics.
+
 1. Start from **A new motion**, or choose a saved motion and either **Use this motion** (same movement and sound, new photos) or **Develop it** (a different motion that grows out of it).
-2. Choose up to 12 photos and, if you like, write a line. **See a plan** shows the feeling, style, movement and sound of the whole film, and what the AI wants to do on each photo. No image is generated yet. A new motion needs one drawing per photo.
+2. Choose up to 12 photos and, if you like, write a line and name a song. **See a plan** shows the feeling, style, movement and sound of the whole film, and what the AI wants to do on each photo. No image is generated yet. A new motion needs one drawing per photo.
 3. The button that starts the work names the number of new images. Pictures already made from the same photo, in the same shape, can be used instead.
 4. Adjust what the AI decided: strength, length and the real photos for the whole film, and for each photo the point the motion works from, what moves, strength and length. **Apply changes** exports only the photos that changed and uses no AI.
 5. Watch the film, ask for a larger change in one line, download it, or choose **Save this motion**. A stopped film continues from the step where it stopped and keeps its drawings.
@@ -288,7 +290,7 @@ A saved motion is a folder in `data/motions/<name>/`:
 
 Four motions ship in `packages/infrastructure/assets/motions/`. `watercolor-relay` takes any number of photos; the other three were made for one, two and three photos and have no per-photo adjustment. Reuse changes only measured values and what the drawings show; shaders, times, colours, maps and sounds stay identical. The AI writes shaders and data, never programs. They run in a sandboxed Chrome that can reach only the renderer.
 
-The client reads `GET /api/projects/:projectId/motion` and starts a film with `POST` to the same path. `POST /api/projects/:projectId/motion/:pieceId/{approve,retry,revise,adjust,cancel,save}` controls it, `DELETE` removes it, and `GET .../film` returns the MP4. Library previews are under `GET /api/motions/:slug/{preview.mp4,preview.jpg}`.
+The client reads `GET /api/projects/:projectId/motion` and starts a film with `POST` to the same path; `song` (optional, up to 120 characters) is the title. `POST /api/projects/:projectId/motion/:pieceId/{approve,retry,revise,adjust,cancel,save}` controls it, `DELETE` removes it, and `GET .../film` returns the MP4. Library previews are under `GET /api/motions/:slug/{preview.mp4,preview.jpg}`.
 
 ### Films with a person
 

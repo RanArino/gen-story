@@ -80,6 +80,9 @@ Keep the existing look; extend it rather than introducing a new style.
   whole film first, then one card per photo with what the AI chose and a marker
   on the picture (drag, click or arrow keys). Changes are applied together with
   one button that names the number of scenes to export. It uses the Film palette.
+  A song is one optional text field, the last of the starter, for films of places
+  only. The plan shows the song that was found, its tempo and what was taken from it
+  before anything is drawn; the finished film says how to place the song when posting.
   A film with a person (`motion/PersonFilm.tsx`) shows one decision at a time: the
   story in words, then the person, then the finished film. The surface of that
   decision comes first and the story is folded below it. Image counts come from the

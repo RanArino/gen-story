@@ -6,20 +6,21 @@ import { motionPieces } from "../db/schema";
 /**
  * Films made before one motion could be repeated have neither scenes nor settings, and films
  * made before the real photos became a choice always show them. Films made before a person
- * could appear are films of places.
+ * could appear are films of places. Older films do not know about songs.
  */
 const read = (document: string): MotionPiece => {
   const piece = JSON.parse(document) as Omit<
     MotionPiece,
-    "scenes" | "settings" | "mode" | "person"
+    "scenes" | "settings" | "mode" | "person" | "song"
   > &
-    Partial<Pick<MotionPiece, "scenes" | "mode" | "person">> & {
+    Partial<Pick<MotionPiece, "scenes" | "mode" | "person" | "song">> & {
       settings?: object;
     };
   return {
     ...piece,
     mode: piece.mode ?? "place",
     person: piece.person ?? null,
+    song: piece.song ?? null,
     scenes: piece.scenes ?? null,
     settings: {
       ...{ strength: 1, length: 1, realPhotos: "each" },

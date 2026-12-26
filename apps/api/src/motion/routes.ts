@@ -20,6 +20,7 @@ const createSchema = z
     from: z.string().max(80).nullable().default(null),
     photoIds: z.array(z.string().min(1)).min(1).max(MOTION_LIMITS.filmPhotos),
     line,
+    song: z.string().trim().max(120).default(""),
     realPhotos: z.enum(MOTION_REAL_PHOTOS).default("none"),
   })
   .strict();

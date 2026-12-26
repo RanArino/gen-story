@@ -45,13 +45,20 @@ function answers(once: Motion, film: Motion) {
     .filter((p) => p.picture !== null || p.kind === "track")
     .map(({ name, values }) => ({ name, values }));
   return {
+    song: {
+      ...{ found: true, title: "Lemon", artist: "米津玄師", bpm: 87, beats: 4 },
+      ...{ feeling: "会えない人を思う", course: "静かに始まり、開ける" },
+      ...{ scenery: "雨の夜と果物の香り", sources: ["https://example.org"] },
+    },
     plan: { ...texts, pictures: once.pictures },
     filmPlan: {
       ...texts,
+      song: undefined as string | undefined,
       scenes: ["山", "川"].map((anchor) => ({
         anchor,
         variation: `${anchor}が動く`,
         prompt: `watercolor ${anchor}`,
+        strength: undefined as number | undefined,
       })),
     },
     compose: film,
@@ -89,7 +96,7 @@ const kindOf = ({ task, schema }: MotionQuestion) => {
   if (task === "review") return film ? "filmReview" : "review";
   if (task === "place" && "anchor" in (schema.properties as object))
     return "scene";
-  return task as "compose" | "place";
+  return task as "song" | "compose" | "place";
 };
 
 async function fixture() {
@@ -487,6 +494,127 @@ describe("one motion for the whole film", () => {
     const after = await f.settled(before.id, "ready no space");
     expect(after.film).toEqual(before.film);
     expect(after.videoUrl).toBe(before.videoUrl);
+  });
+});
+
+describe("a film that goes with a song", () => {
+  type Made = Awaited<ReturnType<typeof fixture>>;
+  const begin = async (f: Made, start: "new" | "reuse", song = "Lemon") => {
+    const [quiet, open] = f.say.filmPlan.scenes;
+    f.say.filmPlan.song = "雨を、にじむ絵の具にしました";
+    f.say.filmPlan.scenes = [
+      { ...quiet!, strength: 0.6 },
+      { ...open!, strength: 1.4 },
+    ];
+    const from = start === "new" ? null : "watercolor-relay";
+    const { id } = await f.service.create("project", {
+      ...{ start, from, song, photoIds: ["a", "b"] },
+      ...{ line: "目が合った", realPhotos: "none" },
+    });
+    return id;
+  };
+  const finish = async (f: Made, id: string) => {
+    await f.settled(id, "planned");
+    await f.service.approve("project", id, {});
+    return f.settled(id, "ready");
+  };
+  const BAR = (4 * 60) / 87;
+  const value = (m: Motion, name: string) =>
+    m.params.find((p) => p.name === name)!.values[0]![0]!;
+
+  it("finds out about the song from its name alone, then plans with it", async () => {
+    const f = await fixture();
+    const id = await begin(f, "reuse");
+    const planned = await f.settled(id, "planned");
+    const [asked, plan] = f.ask.mock.calls.map(([question]) => question);
+    expect(asked).toMatchObject({ task: "song", images: [] });
+    expect(asked!.prompt).toContain('"Lemon"');
+    expect(asked!.prompt).not.toContain("目が合った");
+    expect(plan!.prompt).toContain("雨の夜と果物の香り");
+    // The length that the creator reads is the one the film will have.
+    expect(plan!.prompt).toContain(`(${(4 * BAR).toFixed(1)} seconds each`);
+    expect(planned.song).toEqual({
+      ...{ asked: "Lemon", title: "Lemon", artist: "米津玄師", bpm: 87 },
+    });
+    expect(planned.plan!.song).toBe("雨を、にじむ絵の具にしました");
+    // The next film with this song needs no other search.
+    await f.settled(await begin(f, "reuse"), "planned");
+    expect(prompts(f.ask, "song")).toHaveLength(1);
+  });
+
+  it("gives each photo whole bars, and the strength its part of the song has", async () => {
+    const f = await fixture();
+    const { film } = await finish(f, await begin(f, "reuse"));
+    const shots = f.renderer.clip.mock.calls.map(([shot]) => shot);
+    for (const { seconds } of shots) expect(seconds / BAR).toBeCloseTo(4);
+    expect(shots.map((s) => value(s.motion, "strength"))).toEqual([0.6, 1.4]);
+    // For the creator this is where the film stands, not a change they made.
+    expect(film!.scenes.map((s) => s.adjust.strength)).toEqual([1, 1]);
+  });
+
+  it("has a new motion written in bars and corrects its beat", async () => {
+    const f = await fixture();
+    f.say.compose = {
+      ...f.film,
+      seconds: 10,
+      params: [
+        ...f.film.params,
+        {
+          ...{ name: "beat", kind: "number", picture: null },
+          ...{ meaning: "", values: [[9]] },
+        },
+      ],
+    };
+    const id = await begin(f, "new");
+    await finish(f, id);
+    const [prompt] = prompts(f.ask, "compose");
+    expect(prompt).toContain('"seconds" is exactly 11.034');
+    expect(prompt).toContain("num_beat");
+    const made = f.repository.find("project", id)!;
+    const { length } = made.settings;
+    expect((made.motion!.seconds * length) / BAR).toBeCloseTo(4);
+    expect(value(made.motion!, "beat") * length).toBeCloseTo(60 / 87);
+
+    // A change by the AI keeps the length that the creator has set since.
+    await f.service.adjust("project", id, {
+      settings: { ...made.settings, length: 1.5 },
+      scenes: made.scenes!.map((s) => s.adjust),
+    });
+    await f.settled(id, "ready");
+    f.say.filmReview.motion = { ...f.say.compose, common: "// calmer" };
+    await f.service.revise("project", id, "もっと静かに");
+    await f.settled(id, "ready");
+    const changed = f.repository.find("project", id)!;
+    expect(changed.motion!.common).toBe("// calmer");
+    expect(changed.settings.length).toBe(1.5);
+    expect(value(changed.motion!, "beat") * 1.5).toBeCloseTo(60 / 87);
+  });
+
+  it("stops before the plan when nobody knows the song, and can try again", async () => {
+    const f = await fixture();
+    f.say.song.found = false;
+    const id = await begin(f, "reuse", "x");
+    const failed = await f.settled(id, 'failed No song was found for "x"');
+    expect(failed.song).toMatchObject({ asked: "x", title: null });
+    expect(prompts(f.ask, "plan")).toEqual([]);
+    f.say.song.found = true;
+    await f.service.retry("project", id);
+    expect((await f.settled(id, "planned")).song!.title).toBe("Lemon");
+  });
+
+  it("keeps the motion's own length when no tempo is known", async () => {
+    const f = await fixture();
+    f.say.song.bpm = 0;
+    const { film } = await finish(f, await begin(f, "reuse"));
+    expect(film!.settings.length).toBe(1);
+  });
+
+  it("is never mentioned when the creator names none", async () => {
+    const f = await fixture();
+    await f.finish("new");
+    expect(prompts(f.ask, "song")).toEqual([]);
+    for (const [{ prompt }] of f.ask.mock.calls)
+      expect(prompt).not.toMatch(/\bsong\b/i);
   });
 });
 

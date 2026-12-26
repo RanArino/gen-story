@@ -116,6 +116,23 @@ describe("runCodexJsonGeneration", () => {
     );
   });
 
+  it("searches the live web only when it is asked for", async () => {
+    writeFakeCodex(`
+      const outIdx = args.indexOf('--output-last-message');
+      fs.writeFileSync(args[outIdx + 1], '{}');
+      fs.writeFileSync(path.join(process.env.HOME, 'captured-args.json'), JSON.stringify(args));
+    `);
+    const used = async (input: { webSearch?: boolean }) => {
+      await generate(input);
+      return JSON.parse(
+        readFileSync(join(homeDir, "captured-args.json"), "utf8"),
+      );
+    };
+
+    expect(await used({ webSearch: true })).toContain('web_search="live"');
+    expect(await used({})).not.toContain('web_search="live"');
+  });
+
   it("writes each image to a scratch file and passes its path with -i", async () => {
     writeFakeCodex(`
       const outIdx = args.indexOf('--output-last-message');

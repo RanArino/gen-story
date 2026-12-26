@@ -26,10 +26,13 @@ const same = (a: unknown, b: unknown) =>
 /** What the AI decided for the whole film and for each photo, with small manual changes. */
 export function MotionFilm({
   film,
+  inBars,
   disabled,
   onApply,
 }: {
   film: MotionFilmDto;
+  /** Every photo takes whole bars of a song, as long as its length is left alone. */
+  inBars: boolean;
   disabled: boolean;
   onApply: (change: FilmAdjustment) => void;
 }) {
@@ -106,6 +109,7 @@ export function MotionFilm({
       <fieldset className={styles.whole}>
         <legend>{t("whole")}</legend>
         <p className={styles.hint}>{t("wholeHint")}</p>
+        {inBars && <p className={styles.hint}>{t("inBars")}</p>}
         {sliders(settings, total, (next) =>
           setSettings((s) => ({ ...s, ...next })),
         )}

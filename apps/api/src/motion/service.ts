@@ -16,6 +16,9 @@ import {
   REPEATABLE_PICTURES,
   sceneMotion,
   scenePlacementProblems,
+  tempoOf,
+  turnInBars,
+  withBeat,
   missingImages,
   newPersonFilm,
   PERSON_FILM_LIMITS,
@@ -80,6 +83,7 @@ import {
   scenePrompt,
 } from "./prompts";
 import { stopped, type SqliteMotionPieceRepository } from "./repository";
+import { lookUpSong } from "./song";
 import {
   COMPOSE_SCHEMA,
   FILM_PLAN_SCHEMA,
@@ -90,6 +94,8 @@ import {
   REVIEW_PLACEMENT_SCHEMA,
   REVIEW_SCENES_SCHEMA,
   SCENE_SCHEMA,
+  SONG_FILM_PLAN_SCHEMA,
+  SONG_PLAN_SCHEMA,
 } from "./response-schemas";
 
 export type DrawImage = (
@@ -144,7 +150,12 @@ export class MotionRequestError extends Error {}
 
 /** Plan for one motion that is repeated for every photo, as the AI returns it. */
 export type FilmPlanAnswer = Omit<MotionPlan, "pictures" | "scenes"> & {
-  scenes: { anchor: string; variation: string; prompt: string }[];
+  scenes: {
+    anchor: string;
+    variation: string;
+    prompt: string;
+    strength?: number;
+  }[];
 };
 export function filmPlan({ scenes, ...plan }: FilmPlanAnswer): MotionPlan {
   return {
@@ -155,7 +166,7 @@ export function filmPlan({ scenes, ...plan }: FilmPlanAnswer): MotionPlan {
       photo,
       prompt,
     })),
-    scenes: scenes.map(({ anchor, variation }) => ({ anchor, variation })),
+    scenes: scenes.map(({ prompt: _, ...scene }) => scene),
   };
 }
 export function filmPlanProblems(
@@ -164,11 +175,14 @@ export function filmPlanProblems(
 ): string[] {
   if (scenes.length !== photoCount)
     return [`scenes needs exactly ${photoCount} entries, one per photo.`];
-  return scenes.flatMap((s, i) =>
-    s.anchor.trim() && s.variation.trim() && s.prompt.trim()
+  return scenes.flatMap((s, i) => [
+    ...(s.anchor.trim() && s.variation.trim() && s.prompt.trim()
       ? []
-      : [`Scene ${i} needs an anchor, a variation and a prompt.`],
-  );
+      : [`Scene ${i} needs an anchor, a variation and a prompt.`]),
+    ...(s.strength === undefined || (s.strength >= 0.4 && s.strength <= 1.6)
+      ? []
+      : [`Scene ${i} needs a strength from 0.4 to 1.6.`]),
+  ]);
 }
 
 const drawingOf = (pictures: MotionPicture[], photo: number) =>
@@ -257,6 +271,12 @@ export class MotionService {
       from: piece.from,
       photoIds: piece.photoIds,
       line: piece.line,
+      song: piece.song && {
+        asked: piece.song.asked,
+        title: piece.song.found?.title ?? null,
+        artist: piece.song.found?.artist ?? null,
+        bpm: piece.song.found?.bpm ?? null,
+      },
       realPhotos: piece.settings.realPhotos,
       state: piece.state,
       failedAt: piece.failedAt,
@@ -268,6 +288,7 @@ export class MotionService {
         style: plan.style,
         motion: plan.motion,
         sound: plan.sound,
+        song: plan.song ?? null,
         drawings: await Promise.all(
           (drawings ?? []).map(async (p, i) => ({
             name: p.name,
@@ -391,6 +412,8 @@ export class MotionService {
       from: string | null;
       photoIds: string[];
       line: string;
+      /** The name of a song the film goes with. */
+      song?: string;
       realPhotos: MotionRealPhotos;
     },
   ): Promise<MotionPieceDto> {
@@ -413,6 +436,7 @@ export class MotionService {
       ...newPiece(projectId, input),
       start: input.start,
       from: input.start === "new" ? null : input.from,
+      song: input.song ? { asked: input.song, found: null } : null,
       settings: { strength: 1, length: 1, realPhotos: input.realPhotos },
     });
   }
@@ -730,6 +754,19 @@ export class MotionService {
         return;
       }
       if (piece.state === "planning") {
+        const { song } = piece;
+        if (song && !song.found) {
+          run.progress = { step: "song", done: null };
+          // A song that an earlier film of the project went with is known already.
+          const known = this.repository
+            .list(piece.projectId)
+            .find((p) => p.song?.found && p.song.asked === song.asked);
+          save({
+            song:
+              known?.song ?? (await lookUpSong(this.agent, song.asked, signal)),
+          });
+          run.progress = { step: "read", done: null };
+        }
         const { plan, model } = await this.plan(piece, signal);
         save({ plan, model, state: "planned" });
         return;
@@ -907,11 +944,18 @@ export class MotionService {
     const images = await Promise.all(
       photos.map(async (p) => filmSized(await photoSheet(p, format), format)),
     );
+    const schema = piece.song
+      ? once
+        ? SONG_PLAN_SCHEMA
+        : SONG_FILM_PLAN_SCHEMA
+      : once
+        ? PLAN_SCHEMA
+        : FILM_PLAN_SCHEMA;
     let problems: string[] = [];
     for (let attempt = 0; attempt < 2; attempt++) {
       const answer = await this.agent.ask({
         task: "plan",
-        schema: once ? PLAN_SCHEMA : FILM_PLAN_SCHEMA,
+        schema,
         images,
         signal,
         prompt: problems.length
@@ -1056,17 +1100,26 @@ export class MotionService {
     // Written on a photo that follows another one, so the way from photo to photo is tried too.
     const lead = Math.min(1, sheets.length - 1);
     const { title, feeling, style, motion: moves, sound } = plan;
-    const complete = (value: Motion): Motion => ({
-      ...value,
-      ...{ title, feeling, style, motion: moves, sound },
-      version: 1,
-      format,
-      pictures: REPEATABLE_PICTURES.map((p) => ({
-        ...p,
-        photo: 0,
-        prompt: p.source === "drawing" ? plan.pictures[lead]!.prompt : null,
-      })),
-    });
+    const tempo = tempoOf(piece.song);
+    /** With a song every photo takes whole bars; a change keeps the length the film has. */
+    const lengthOf = ({ seconds }: Motion) =>
+      tempo && !piece.request
+        ? turnInBars(seconds, tempo).seconds / seconds
+        : piece.settings.length;
+    const complete = (value: Motion): Motion => {
+      const own: Motion = {
+        ...value,
+        ...{ title, feeling, style, motion: moves, sound },
+        version: 1,
+        format,
+        pictures: REPEATABLE_PICTURES.map((p) => ({
+          ...p,
+          photo: 0,
+          prompt: p.source === "drawing" ? plan.pictures[lead]!.prompt : null,
+        })),
+      };
+      return tempo ? withBeat(own, 60 / tempo.bpm / lengthOf(own)) : own;
+    };
     const perScene = Math.max(3, Math.min(8, Math.round(24 / sheets.length)));
     const imagesFor = async (scene: number) => {
       const { earlier, drawing } = sheets[scene]!;
@@ -1119,6 +1172,7 @@ export class MotionService {
           scene: {
             picture: plan.pictures[i]!.name,
             ...answer,
+            strength: plan.scenes![i]!.strength,
             adjust: NO_ADJUST,
             clip: null,
           },
@@ -1175,7 +1229,10 @@ export class MotionService {
             if (problems.length) throw new Error(problems.join("\n"));
             return sceneMotion(
               film,
-              { params: answer.params, adjust: NO_ADJUST },
+              {
+                ...{ params: answer.params, adjust: NO_ADJUST },
+                strength: plan.scenes![i]!.strength,
+              },
               piece.settings,
             ).motion;
           },
@@ -1222,6 +1279,7 @@ export class MotionService {
         task: "review",
         prompt: filmReviewPrompt({
           ...{ film, scenes, placementOnly, request, realPhotos },
+          ...{ song: piece.song, length: lengthOf(film) },
           images: shown,
           times: reviewTimes(film, perScene),
         }),
@@ -1266,7 +1324,8 @@ export class MotionService {
       }
       [film, scenes, frames] = [nextFilm, nextScenes, nextFrames];
     }
-    return { motion: film, scenes, settings: piece.settings, remarks, model };
+    const settings = { ...piece.settings, length: lengthOf(film) };
+    return { motion: film, scenes, settings, remarks, model };
   }
 
   /** A saved motion that uses its photos in one go, or a change to such a film. */
@@ -1627,6 +1686,7 @@ function newPiece(
     from: null,
     photoIds: input.photoIds,
     line: input.line.trim(),
+    song: null,
     state: "planning",
     failedAt: null,
     error: null,

@@ -20,6 +20,7 @@ export type PlaceDraft = {
   from: string | null;
   photoIds: string[];
   line: string;
+  song: string;
   realPhotos: MotionRealPhotosDto;
 };
 export type PersonDraft = {
@@ -57,6 +58,7 @@ export function MotionStarter({
   const [from, setFrom] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
   const [line, setLine] = useState("");
+  const [song, setSong] = useState("");
   const [wanted, setWanted] = useState<MotionRealPhotosDto | null>(null);
   const [sending, setSending] = useState(false);
   const photosRef = useRef<HTMLFieldSetElement>(null);
@@ -95,10 +97,11 @@ export function MotionStarter({
     const photoIds = chosen;
     const draft: MotionDraft = person
       ? { mode, photoIds, line, expression, character }
-      : { mode, start, from, photoIds, line, realPhotos };
+      : { mode, start, from, photoIds, line, song, realPhotos };
     if (await onStart(draft)) {
       setChosen([]);
       setLine("");
+      setSong("");
     }
     setSending(false);
   };
@@ -318,6 +321,25 @@ export function MotionStarter({
           onChange={(e) => setLine(e.target.value)}
         />
       </label>
+
+      {!person && (
+        <div className={styles.line}>
+          <label>
+            {t("song.name")}
+            <input
+              type="text"
+              maxLength={120}
+              value={song}
+              placeholder={t("song.placeholder")}
+              aria-describedby="motion-song-hint"
+              onChange={(e) => setSong(e.target.value)}
+            />
+          </label>
+          <p id="motion-song-hint" className={styles.hint}>
+            {t("song.hint")}
+          </p>
+        </div>
+      )}
 
       <div className={styles.actions}>
         <button

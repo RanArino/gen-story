@@ -114,16 +114,35 @@ const motion = object({
 });
 const placement = list(object({ name: text, values }));
 
+export const SONG_SCHEMA = object({
+  found: { type: "boolean" },
+  ...{ title: text, artist: text },
+  ...{ bpm: orNull(number), beats: integer },
+  ...{ feeling: text, course: text, scenery: text },
+  sources: list(text),
+});
 export const PLAN_SCHEMA = object({
   slug: text,
   ...summary,
   pictures: list(picture),
 });
 /** A film that repeats one motion: the shared part once, then one entry per photo. */
+const scene = { anchor: text, variation: text, prompt: text };
 export const FILM_PLAN_SCHEMA = object({
   slug: text,
   ...summary,
-  scenes: list(object({ anchor: text, variation: text, prompt: text })),
+  scenes: list(object(scene)),
+});
+/** The same for a film that goes with a song. */
+export const SONG_PLAN_SCHEMA = object({
+  slug: text,
+  ...{ ...summary, song: text },
+  pictures: list(picture),
+});
+export const SONG_FILM_PLAN_SCHEMA = object({
+  slug: text,
+  ...{ ...summary, song: text },
+  scenes: list(object({ ...scene, strength: number })),
 });
 export const COMPOSE_SCHEMA = motion;
 export const SCENE_SCHEMA = object({
