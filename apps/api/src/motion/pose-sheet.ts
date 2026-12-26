@@ -151,10 +151,17 @@ export async function cutPoses(
     throw new PoseSheetError(
       "A figure is cut off by the edge of the picture. All five have to be shown from hair to shoes.",
     );
-  const cut = boxes.map(async (box) => {
-    const left = Math.max(0, box.left - PAD);
+  // At most halfway to a neighbour, whose arm would otherwise be cut out with this figure.
+  const halfway = (a: Box, b: Box) => Math.floor((a.right + b.left) / 2);
+  const cut = boxes.map(async (box, i) => {
+    const [before, after] = [boxes[i - 1], boxes[i + 1]];
+    const left = Math.max(before ? halfway(before, box) : 0, box.left - PAD);
+    const right = Math.min(
+      after ? halfway(box, after) : sheet.width,
+      box.right + PAD,
+    );
     const top = Math.max(0, box.top - PAD);
-    const width = Math.min(sheet.width, box.right + PAD) - left;
+    const width = right - left;
     const height = Math.min(sheet.height, box.bottom + PAD) - top;
     const tall = box.bottom - box.top;
     // The point on the ground under the head, so a change of pose does not make them jump.

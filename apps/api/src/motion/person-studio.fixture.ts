@@ -44,13 +44,13 @@ const picture = (width: number, height: number, boxes: Box[], paper?: string) =>
     .png()
     .toBuffer();
 /** Figures in a row on a transparent sheet, each with a head on a body. */
-export const poseSheet = (heights = [200, 200, 200, 200, 200]) =>
+export const poseSheet = (heights = [200, 200, 200, 200, 200], wide = 60) =>
   picture(
     600,
     260,
     heights.flatMap((h, i): Box[] => [
       [i * 120 + 45, 230 - h, 30, 40, "#402010"],
-      [i * 120 + 30, 270 - h, 60, h - 40, "#203050"],
+      [i * 120 + 60 - wide / 2, 270 - h, wide, h - 40, "#203050"],
     ]),
   );
 /** Three equal panels whose mouths differ. */

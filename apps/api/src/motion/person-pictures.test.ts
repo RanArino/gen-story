@@ -24,6 +24,20 @@ describe("the five poses", () => {
     expect(Math.abs(x - info.width / 2)).toBeLessThanOrEqual(1);
   });
 
+  it("are cut without the arm of a neighbour who stands close", async () => {
+    const poses = await cutPoses(await poseSheet(undefined, 110));
+    for (const { body, x, y } of Object.values(poses)) {
+      const { data, info } = await sharp(body)
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      const row = [...Array(info.width).keys()].filter(
+        (px) => data[((y - 60) * info.width + px) * 4 + 3]! > 0,
+      );
+      expect(row).toHaveLength(110);
+      expect(Math.abs((row[0]! + row.at(-1)!) / 2 - x)).toBeLessThanOrEqual(1);
+    }
+  });
+
   it("lose the pale haze around them but not their own colours", async () => {
     const clear = await poseSheet();
     const hazy = await sharp({
