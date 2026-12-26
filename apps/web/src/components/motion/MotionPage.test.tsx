@@ -151,6 +151,7 @@ it("reuses a saved motion with exactly the photos it needs, in the chosen order"
       from: "ink",
       photoIds: ["c", "a"],
       line: "",
+      song: "",
       realPhotos: "last",
     }),
   );
@@ -270,6 +271,43 @@ it("changes one photo of a finished film by hand and leaves the rest to the AI",
       ],
     }),
   );
+});
+
+const lemon = { asked: "Lemon", title: "Lemon", artist: "Yonezu", bpm: 87.4 };
+it("takes the name of a song and shows what the film took from it", async () => {
+  const planned = piece({ state: "planned", song: lemon });
+  await show({
+    pieces: [{ ...planned, plan: { ...planned.plan!, song: "Rain as ink" } }],
+  });
+  const plan = screen.getByText("Song").parentElement!;
+  expect(plan.textContent).toContain("Lemon / Yonezu (about 87 BPM)");
+  expect(plan.textContent).toContain("Rain as ink");
+  // Another plan is for the same song.
+  fireEvent.click(button("See another plan"));
+  await waitFor(() =>
+    expect(vi.mocked(api.createMotion).mock.calls[0]![1]).toMatchObject({
+      song: "Lemon",
+    }),
+  );
+
+  const name = screen.getByRole("textbox", { name: /Song/ });
+  fireEvent.change(name, { target: { value: "Let It Be" } });
+  fireEvent.click(screen.getByRole("checkbox", { name: "photo a" }));
+  fireEvent.click(button("See a plan"));
+  await waitFor(() =>
+    expect(vi.mocked(api.createMotion).mock.lastCall![1]).toMatchObject({
+      song: "Let It Be",
+    }),
+  );
+  fireEvent.click(screen.getByRole("radio", { name: /person/i }));
+  expect(screen.queryByRole("textbox", { name: /Song/ })).toBeNull();
+});
+
+it("says which song could not be looked up", async () => {
+  const song = { asked: "Lemmon", title: null, artist: null, bpm: null };
+  const failed = { state: "failed", failedAt: "planning", plan: null } as const;
+  await show({ pieces: [piece({ ...failed, song, error: "No song" })] });
+  expect(screen.getByRole("alert").textContent).toContain("“Lemmon”");
 });
 
 it("lets a repeatable motion take as many photos as wanted", async () => {

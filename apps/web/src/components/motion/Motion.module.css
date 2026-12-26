@@ -36,7 +36,8 @@
   border-radius: 8px;
   background: #f0f5f1;
 }
-.page :is(button, a, summary, video, textarea):focus-visible,
+.page
+  :is(button, a, summary, video, textarea, input[type="text"]):focus-visible,
 .photo:has(input:focus-visible),
 .option input:focus-visible {
   outline: 3px solid #91b69e;
@@ -262,7 +263,7 @@
   gap: 8px;
   width: 100%;
 }
-.line textarea {
+.line :is(textarea, input) {
   box-sizing: border-box;
   width: 100%;
   padding: 10px 12px;
@@ -383,6 +384,9 @@
 }
 .plan dd {
   margin: 0;
+}
+.tempo {
+  white-space: nowrap;
 }
 .drawing {
   display: flex;

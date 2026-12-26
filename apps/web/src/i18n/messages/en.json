@@ -1309,6 +1309,17 @@
     "chooseRealPhotos": "3. Show the real photos? (you can change this later)",
     "line": "4. A line from you (optional)",
     "linePlaceholder": "For example: our eyes met and I held my breath",
+    "song": {
+      "name": "5. Song (optional)",
+      "placeholder": "For example: Let It Be, The Beatles",
+      "hint": "The title is enough. The AI looks the song up and lets its tempo, its build-up and what its words are about shape the motion. The film does not contain the song, so add it when you post.",
+      "title": "Song",
+      "asked": "Song: {name}",
+      "found": "{title} / {artist}",
+      "tempo": " (about {bpm} BPM)",
+      "failed": "The song “{name}” could not be looked up. Continue to try again, or start over with the artist's name added.",
+      "posting": "When you post, place the song so that its chorus begins with the film."
+    },
     "askPlan": "See a plan",
     "askPlanHint": "No image is generated at this step.",
     "waitForOther": "You can start when the current film is finished.",
@@ -1335,6 +1346,7 @@
       "rendering": "Export"
     },
     "working": {
+      "song": "Looking up the song",
       "read": "Looking at the photos",
       "story": "Working on the story (a few minutes)",
       "read-story": "Reading it as a first-time viewer",
@@ -1390,6 +1402,7 @@
       "whole": "Whole film",
       "realPhotos": "The real photos",
       "wholeHint": "Style, motion, colours and sound are the same for every photo.",
+      "inBars": "Each photo lasts whole bars of the song. Changing the length moves the film out of step with it.",
       "strength": "Strength of motion",
       "length": "Length",
       "seconds": "{value} s",

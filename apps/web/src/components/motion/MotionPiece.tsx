@@ -49,7 +49,7 @@ export function MotionPiece({
   const [change, setChange] = useState("");
   const [existing, setExisting] = useState<ChosenDrawings>({});
   const removeRef = useRef<HTMLDialogElement>(null);
-  const { plan, progress } = piece;
+  const { plan, progress, song } = piece;
   const off = locked || sending;
 
   const run = async (work: () => Promise<unknown>) => {
@@ -129,6 +129,11 @@ export function MotionPiece({
 
         <div className={styles.details}>
           {piece.line && <blockquote>{piece.line}</blockquote>}
+          {song && !plan?.song && (
+            <p className={styles.hint}>
+              {t("song.asked", { name: song.asked })}
+            </p>
+          )}
 
           {progress && (
             <div className={styles.progress} role="status">
@@ -176,6 +181,24 @@ export function MotionPiece({
 
           {plan && !piece.person && (
             <dl className={styles.plan}>
+              {song && plan.song && (
+                <div>
+                  <dt>{t("song.title")}</dt>
+                  <dd>
+                    {t("song.found", {
+                      title: song.title ?? song.asked,
+                      artist: song.artist ?? "",
+                    })}
+                    {song.bpm !== null && (
+                      <span className={styles.tempo}>
+                        {t("song.tempo", { bpm: Math.round(song.bpm) })}
+                      </span>
+                    )}
+                    <br />
+                    {plan.song}
+                  </dd>
+                </div>
+              )}
               {(["feeling", "style", "motion", "sound"] as const).map((key) => (
                 <div key={key}>
                   <dt>{t(`plan.${key}`)}</dt>
@@ -220,6 +243,7 @@ export function MotionPiece({
                         from: piece.from,
                         photoIds: piece.photoIds,
                         line: piece.line,
+                        song: song?.asked ?? "",
                         realPhotos: piece.realPhotos,
                       });
                       await deleteMotion(projectId, piece.id);
@@ -237,9 +261,11 @@ export function MotionPiece({
             <div className={styles.failure} role="alert">
               <p>
                 {piece.state === "failed"
-                  ? t("failed", {
-                      step: piece.failedAt ? stateText(piece.failedAt) : "",
-                    })
+                  ? song && !song.title
+                    ? t("song.failed", { name: song.asked })
+                    : t("failed", {
+                        step: piece.failedAt ? stateText(piece.failedAt) : "",
+                      })
                   : t(piece.person ? "person.changeFailed" : "changeFailed")}
               </p>
               <details>
@@ -283,6 +309,7 @@ export function MotionPiece({
                   {t("applyChange")}
                 </button>
               </form>
+              {song && <p className={styles.hint}>{t("song.posting")}</p>}
             </>
           )}
 
@@ -345,6 +372,7 @@ export function MotionPiece({
           <MotionFilm
             key={`film ${piece.videoUrl}`}
             film={piece.film}
+            inBars={Boolean(song?.bpm)}
             disabled={off}
             onApply={(change) =>
               void run(() => adjustMotion(projectId, piece.id, change))

@@ -1254,6 +1254,8 @@ export async function createMotion(
         mode: "place";
         start: MotionPiece["start"];
         from: string | null;
+        /** The name of a song the film goes with, or an empty text. */
+        song: string;
         realPhotos: MotionPiece["realPhotos"];
       }
     | {
