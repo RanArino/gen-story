@@ -33,6 +33,11 @@ any cloud setup. The following features are deliberately excluded from this vers
   photo, so there is no climax written across photos. A figure's ear or breath can move, but it cannot walk.
   Saved motions stay when their project is deleted. A saved motion includes one
   film and one drawing as its preview.
+- A Motion film suits its song but is not synchronised to a recording: the app never
+  plays or analyses the song, and the creator places it over the film when posting.
+  The tempo comes from web pages or from what the AI knows and can be wrong; the plan
+  shows it. A song that cannot be found stops the film before the plan. Films with a
+  person take no song, and lyrics are never shown.
 - A film with a person shows one invented person, mostly from behind: they stand,
   look up or look aside. Seen whole they are almost still. Steps are shown on the
   feet alone between two flashes, then the person stands farther on; speech is shown
