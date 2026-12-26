@@ -142,23 +142,36 @@ function paperSheet(width, height) {
   return x.canvas;
 }
 function maskFor(areas, width, height) {
+  const long = Math.max(width, height);
   const c = context(width, height);
   c.fillStyle = "#000";
   c.fillRect(0, 0, width, height);
   c.globalCompositeOperation = "lighter";
-  c.filter = `blur(${Math.max(width, height) / 60}px)`;
-  for (const [rows, color] of [
-    [areas.leaves, "#f00"],
-    [areas.water, "#0f0"],
-    [areas.sky, "#00f"],
-  ])
+  const fill = (x, rows, color, inset = 0) => {
     for (const row of rows) {
-      c.fillStyle = color;
-      c.beginPath();
+      x.fillStyle = color;
+      x.beginPath();
       for (let i = 0; i < row.length; i += 2)
-        c.lineTo(row[i] * width, row[i + 1] * height);
-      c.fill();
+        x.lineTo(row[i] * width, row[i + 1] * height);
+      x.closePath();
+      x.fill();
+      if (!inset) continue;
+      x.save();
+      x.globalCompositeOperation = "destination-out";
+      x.lineWidth = inset * 2;
+      x.lineJoin = "round";
+      x.stroke();
+      x.restore();
     }
+  };
+  c.filter = `blur(${long / 60}px)`;
+  fill(c, areas.leaves, "#f00");
+  fill(c, areas.water, "#0f0");
+  // Clouds are the picture itself, moved a little. Next to a roof they would carry its tiles along.
+  const sky = context(width, height);
+  fill(sky, areas.sky, "#00f", long * 0.035);
+  c.filter = `blur(${long / 120}px)`;
+  c.drawImage(sky.canvas, 0, 0);
   return c.canvas;
 }
 
